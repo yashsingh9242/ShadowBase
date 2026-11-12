@@ -1,3 +1,5 @@
+import SQLEditor from "./SQLEditor";
+
 function Dashboard() {
   return (
     <main className="dashboard">
@@ -21,9 +23,10 @@ function Dashboard() {
           <h2>Pending</h2>
         </div>
       </div>
+
+      <SQLEditor />
     </main>
   );
 }
 
 export default Dashboard;
-
