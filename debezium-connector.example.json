@@ -1,0 +1,19 @@
+
+{
+  "name": "shadowbase-postgres-connector",
+  "config": {
+    "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
+    "database.hostname": "postgres",
+    "database.port": "5432",
+    "database.user": "shadowbase",
+    "database.password": "YOUR_POSTGRES_PASSWORD",
+    "database.dbname": "shadowbase",
+    "topic.prefix": "shadowbase",
+    "plugin.name": "pgoutput",
+    "slot.name": "shadowbase_slot",
+    "publication.name": "shadowbase_publication",
+    "publication.autocreate.mode": "filtered",
+    "table.include.list": "public.customers,public.orders",
+    "snapshot.mode": "initial"
+  }
+}
