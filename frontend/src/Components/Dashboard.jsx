@@ -1,4 +1,5 @@
 import SQLEditor from "./SQLEditor";
+import MigrationManagement from "./MigrationManagement";
 
 function Dashboard() {
   return (
@@ -25,6 +26,7 @@ function Dashboard() {
       </div>
 
       <SQLEditor />
+      <MigrationManagement />
     </main>
   );
 }
