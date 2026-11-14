@@ -1,62 +1,242 @@
 
+/* =================================
+   MIGRATION MANAGEMENT
+================================= */
+
 .migration-management {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   padding: 24px;
   margin: 20px 0;
   background: #111827;
-  color: #ffffff;
-  border-radius: 12px;
+  color: #f9fafb;
+  border: 1px solid #263449;
+  border-radius: 14px;
+  overflow: hidden;
 }
 
-.migration-management > h1 {
+.migration-management * {
+  box-sizing: border-box;
+}
+
+.migration-management h1 {
   font-size: 26px;
-  margin-bottom: 8px;
+  margin: 0 0 8px;
+  font-weight: 700;
 }
 
 .migration-management > p {
   color: #9ca3af;
-  margin-bottom: 24px;
+  margin: 0 0 26px;
+  font-size: 14px;
 }
+
+/* =================================
+   SUMMARY CARDS
+================================= */
 
 .migration-cards {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
   margin-bottom: 30px;
 }
 
 .migration-card {
+  min-width: 0;
   background: #1f2937;
-  padding: 20px;
+  padding: 22px;
   border: 1px solid #374151;
-  border-radius: 10px;
+  border-radius: 12px;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.migration-card:hover {
+  transform: translateY(-3px);
+  border-color: #3b82f6;
 }
 
 .migration-card h3 {
   color: #9ca3af;
   font-size: 14px;
-  margin-bottom: 12px;
+  font-weight: 500;
+  margin: 0 0 14px;
 }
 
 .migration-card h2 {
-  font-size: 28px;
+  font-size: 30px;
+  margin: 0;
+  color: #f9fafb;
 }
 
-.migration-management > h2 {
-  font-size: 20px;
-  margin-bottom: 16px;
+/* =================================
+   MIGRATION HEADING
+================================= */
+
+.migration-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 20px;
 }
+
+.migration-heading h2 {
+  font-size: 20px;
+  margin: 0;
+}
+
+.migration-heading button,
+.migration-form button {
+  padding: 11px 18px;
+  background: #2563eb;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.migration-heading button:hover,
+.migration-form button:hover {
+  background: #1d4ed8;
+}
+
+/* =================================
+   CREATE MIGRATION FORM
+================================= */
+
+.migration-form {
+  background: #1f2937;
+  border: 1px solid #374151;
+  padding: 22px;
+  border-radius: 12px;
+  margin-bottom: 22px;
+}
+
+.migration-form h3 {
+  font-size: 17px;
+  margin: 0 0 18px;
+}
+
+.migration-form input,
+.migration-form textarea {
+  display: block;
+  width: 100%;
+  padding: 13px 14px;
+  margin-bottom: 14px;
+  background: #111827;
+  color: #fff;
+  border: 1px solid #374151;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 14px;
+  outline: none;
+}
+
+.migration-form input:focus,
+.migration-form textarea:focus {
+  border-color: #3b82f6;
+}
+
+.migration-form textarea {
+  resize: vertical;
+  min-height: 110px;
+}
+
+.migration-form-buttons {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.migration-form-buttons button:last-child {
+  background: #4b5563;
+}
+
+.migration-form-buttons button:last-child:hover {
+  background: #374151;
+}
+
+/* =================================
+   SEARCH
+================================= */
+
+.migration-search {
+  margin-bottom: 14px;
+}
+
+.migration-search input {
+  display: block;
+  width: 100%;
+  padding: 13px 15px;
+  background: #1f2937;
+  color: #fff;
+  border: 1px solid #374151;
+  border-radius: 9px;
+  outline: none;
+  font-size: 14px;
+}
+
+.migration-search input:focus {
+  border-color: #3b82f6;
+}
+
+.migration-search input::placeholder {
+  color: #9ca3af;
+}
+
+/* =================================
+   STATUS FILTER
+================================= */
+
+.migration-filter {
+  margin-bottom: 18px;
+}
+
+.migration-filter select {
+  width: 220px;
+  max-width: 100%;
+  padding: 12px 15px;
+  background: #1f2937;
+  color: #fff;
+  border: 1px solid #374151;
+  border-radius: 9px;
+  outline: none;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.migration-filter select:focus {
+  border-color: #3b82f6;
+}
+
+.migration-filter option {
+  background: #1f2937;
+  color: #fff;
+}
+
+/* =================================
+   MIGRATION TABLE
+================================= */
 
 .migration-table {
   width: 100%;
   overflow-x: auto;
   background: #1f2937;
+  border: 1px solid #374151;
   border-radius: 10px;
+  -webkit-overflow-scrolling: touch;
 }
 
 .migration-table table {
   width: 100%;
+  min-width: 650px;
   border-collapse: collapse;
-  min-width: 550px;
 }
 
 .migration-table th,
@@ -64,11 +244,13 @@
   padding: 16px;
   text-align: left;
   border-bottom: 1px solid #374151;
+  white-space: nowrap;
 }
 
 .migration-table th {
   color: #60a5fa;
-  font-size: 14px;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .migration-table td {
@@ -76,86 +258,161 @@
   font-size: 14px;
 }
 
+.migration-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
 .migration-table tbody tr:hover {
   background: #273449;
 }
 
-@media (max-width: 900px) {
-  .migration-cards {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-@media (max-width: 500px) {
-  .migration-cards {
-    grid-template-columns: 1fr;
-  }
-
-  .migration-management {
-    padding: 16px;
-  }
-}
-
-
-.migration-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 16px;
-}
-
-.migration-heading h2 {
-  margin: 0;
-}
-
-.migration-heading button,
-.migration-form button {
-  padding: 10px 18px;
+.migration-table td button {
+  padding: 8px 13px;
   background: #2563eb;
-  color: white;
+  color: #fff;
   border: none;
   border-radius: 6px;
   cursor: pointer;
+  font-size: 13px;
+  white-space: nowrap;
 }
 
-.migration-form {
-  background: #1f2937;
-  border: 1px solid #374151;
-  padding: 20px;
-  border-radius: 10px;
-  margin-bottom: 20px;
+.migration-table td button:hover {
+  background: #1d4ed8;
 }
 
-.migration-form h3 {
-  margin-bottom: 16px;
-}
+/* =================================
+   TABLET RESPONSIVE
+================================= */
 
-.migration-form input,
-.migration-form textarea {
-  display: block;
-  width: 100%;
-  padding: 12px;
-  margin-bottom: 14px;
-  background: #111827;
-  color: white;
-  border: 1px solid #374151;
-  border-radius: 6px;
-  font-family: inherit;
-}
+@media (max-width: 900px) {
+  .migration-management {
+    padding: 20px;
+  }
 
-.migration-form-buttons {
-  display: flex;
-  gap: 10px;
-}
+  .migration-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
 
-.migration-form-buttons button:last-child {
-  background: #4b5563;
-}
-
-@media (max-width: 500px) {
-  .migration-heading {
-    align-items: flex-start;
-    flex-direction: column;
+  .migration-card {
+    padding: 18px;
   }
 }
+
+/* =================================
+   MOBILE RESPONSIVE
+================================= */
+
+@media (max-width: 600px) {
+  .migration-management {
+    padding: 15px;
+    margin: 12px 0;
+    border-radius: 10px;
+  }
+
+  .migration-management h1 {
+    font-size: 21px;
+  }
+
+  .migration-management > p {
+    font-size: 13px;
+    line-height: 1.5;
+    margin-bottom: 20px;
+  }
+
+  .migration-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 24px;
+  }
+
+  .migration-card {
+    padding: 15px 12px;
+    border-radius: 9px;
+  }
+
+  .migration-card h3 {
+    font-size: 12px;
+    margin-bottom: 10px;
+  }
+
+  .migration-card h2 {
+    font-size: 24px;
+  }
+
+  .migration-heading {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 13px;
+    margin-bottom: 18px;
+  }
+
+  .migration-heading h2 {
+    font-size: 18px;
+  }
+
+  .migration-heading button {
+    width: 100%;
+    padding: 12px;
+  }
+
+  .migration-form {
+    padding: 15px;
+  }
+
+  .migration-form-buttons {
+    flex-direction: column;
+  }
+
+  .migration-form-buttons button {
+    width: 100%;
+  }
+
+  .migration-search input {
+    padding: 12px;
+    font-size: 13px;
+  }
+
+  .migration-filter select {
+    width: 100%;
+    padding: 12px;
+  }
+
+  .migration-table {
+    border-radius: 8px;
+  }
+
+  .migration-table th,
+  .migration-table td {
+    padding: 12px;
+    font-size: 12px;
+  }
+}
+
+/* =================================
+   SMALL MOBILE
+================================= */
+
+@media (max-width: 360px) {
+  .migration-management {
+    padding: 11px;
+  }
+
+  .migration-cards {
+    gap: 8px;
+  }
+
+  .migration-card {
+    padding: 12px 9px;
+  }
+
+  .migration-card h3 {
+    font-size: 11px;
+  }
+
+  .migration-card h2 {
+    font-size: 21px;
+  }
+}
+
