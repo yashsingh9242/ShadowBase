@@ -10,6 +10,7 @@
     "database.dbname": "shadowbase",
     "topic.prefix": "shadowbase",
     "plugin.name": "pgoutput",
+    "decimal.handling.mode": "string",
     "slot.name": "shadowbase_slot",
     "publication.name": "shadowbase_publication",
     "publication.autocreate.mode": "filtered",
