@@ -1,10 +1,57 @@
-function Navbar() {
+import "./Navbar.css";
+
+function Navbar({ workspaceName }) {
   return (
     <nav className="navbar">
-      <h2>ShadowBase</h2>
+      <div className="nav-left">
+        <div className="brand-icon">
+          <span>✦</span>
+        </div>
+
+        <div className="brand-info">
+          <h2>
+            Shadow<span>Base</span>
+          </h2>
+          <p>DATABASE MANAGEMENT PLATFORM</p>
+        </div>
+      </div>
+
+      <div className="nav-center">
+        <div className="nav-status">
+          <span className="status-dot"></span>
+          System Operational
+        </div>
+      </div>
+
       <div className="nav-right">
-        <span>Database Migration Sandbox</span>
-        <button className="profile-btn">Admin</button>
+        <div className="nav-database">
+          <span className="database-icon">◈</span>
+
+          <div>
+            <small>WORKSPACE</small>
+            <strong>{workspaceName || "My Database"}</strong>
+          </div>
+        </div>
+
+        <button
+          className="notification-btn"
+          aria-label="Notifications"
+          type="button"
+        >
+          ♧
+          <span className="notification-dot"></span>
+        </button>
+
+        <div className="nav-profile">
+          <div className="profile-avatar">A</div>
+
+          <div className="profile-info">
+            <strong>Admin</strong>
+            <small>Administrator</small>
+          </div>
+
+          <span className="profile-arrow">⌄</span>
+        </div>
       </div>
     </nav>
   );

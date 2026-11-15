@@ -1,30 +1,77 @@
 
-function Sidebar() {
-  const menuItems = [
-    "Dashboard",
-    "SQL Editor",
-    "Migration History",
-    "Query Logs",
-    "Settings",
-  ];
+import "./Sidebar.css";
 
+const menuItems = [
+  { icon: "▦", label: "Dashboard" },
+  { icon: "⌘", label: "SQL Editor" },
+  { icon: "⇄", label: "Migration Management" },
+  { icon: "◷", label: "Query History" },
+  { icon: "⚙", label: "Settings" },
+];
+
+function Sidebar({ activePage, setActivePage }) {
   return (
     <aside className="sidebar">
-      <h3>Workspace</h3>
+      <div className="sidebar-workspace">
+        <div className="workspace-icon">DB</div>
 
-      <ul>
-        {menuItems.map((item, index) => (
+        <div>
+          <h4>Workspace</h4>
+          <p>Personal Environment</p>
+        </div>
+      </div>
+
+      <div className="sidebar-section-label">
+        MAIN MENU
+      </div>
+
+      <ul className="sidebar-menu">
+        {menuItems.map((item) => (
           <li
-            key={item}
-            className={index === 0 ? "active" : ""}
+            key={item.label}
+            className={`sidebar-item ${
+              activePage === item.label ? "active" : ""
+            }`}
+            onClick={() => setActivePage(item.label)}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                setActivePage(item.label);
+              }
+            }}
           >
-            {item}
+            <span className="sidebar-item-icon">
+              {item.icon}
+            </span>
+
+            <span>{item.label}</span>
+
+            {activePage === item.label && (
+              <span className="active-indicator"></span>
+            )}
           </li>
         ))}
       </ul>
+
+      <div className="sidebar-bottom">
+        <div className="sidebar-help-icon">?</div>
+
+        <div>
+          <h4>Need Help?</h4>
+          <p>Explore documentation</p>
+        </div>
+
+        <span className="help-arrow">↗</span>
+      </div>
+
+      <div className="sidebar-version">
+        <span className="version-dot"></span>
+        ShadowBase v1.0.0
+      </div>
     </aside>
   );
 }
 
 export default Sidebar;
-
