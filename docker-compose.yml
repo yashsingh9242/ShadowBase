@@ -3,6 +3,7 @@ services:
   postgres:
     image: postgres:16
     container_name: shadowbase-postgres
+    restart: unless-stopped
     environment:
       POSTGRES_DB: shadowbase
       POSTGRES_USER: shadowbase
@@ -29,6 +30,7 @@ services:
   kafka:
     image: apache/kafka:3.9.1
     container_name: shadowbase-kafka
+    restart: unless-stopped
     ports:
       - "9092:9092"
       - "29092:29092"
@@ -54,6 +56,7 @@ services:
   debezium:
     image: debezium/connect:2.7.3.Final
     container_name: shadowbase-debezium
+    restart: unless-stopped
     ports:
       - "8083:8083"
     environment:
