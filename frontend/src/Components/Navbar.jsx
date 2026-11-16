@@ -1,3 +1,4 @@
+
 import "./Navbar.css";
 
 function Navbar({ workspaceName }) {
@@ -17,9 +18,9 @@ function Navbar({ workspaceName }) {
       </div>
 
       <div className="nav-center">
-        <div className="nav-status">
+        <div className="nav-status backend-checking">
           <span className="status-dot"></span>
-          System Operational
+          Backend Checking...
         </div>
       </div>
 

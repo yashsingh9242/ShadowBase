@@ -229,3 +229,29 @@
     padding-left: 10px;
   }
 }
+
+/* Backend Connection Status */
+
+.backend-checking {
+  color: #fbbf24 !important;
+  border: 1px solid rgba(251, 191, 36, 0.25);
+  background: rgba(251, 191, 36, 0.08);
+}
+
+.backend-checking .status-dot {
+  background: #fbbf24;
+  box-shadow: 0 0 10px rgba(251, 191, 36, 0.7);
+  animation: backendPulse 1.5s infinite;
+}
+
+@keyframes backendPulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: 0.45;
+    transform: scale(0.8);
+  }
+}
