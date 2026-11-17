@@ -1,19 +1,22 @@
 
-### Database Initialization
+# ShadowBase
+
+## Database Initialization
 
 The database schema is maintained in:
 
 ```text
 database/
 └── init/
-    └── 01_schema.sql
+    ├── 01_schema.sql
+    └── 02_seed.sql
 ```
 
 The initialization script creates the `customers` and `orders` tables and the `idx_orders_customer_id` index.
 
 **Note:** Docker executes initialization scripts only when PostgreSQL initializes a new, empty data directory. For an existing database volume, run the SQL script manually if needed.
 
-### Debezium Connector Configuration
+## Debezium Connector Configuration
 
 A safe example connector configuration is available in:
 
@@ -36,6 +39,7 @@ curl -X POST -H "Content-Type: application/json" --data-binary "@debezium-connec
 ## Database and CDC Infrastructure
 
 ### Technology Stack
+
 - PostgreSQL 16
 - Apache Kafka 3.9.1
 - Debezium 2.7.3
@@ -46,7 +50,7 @@ curl -X POST -H "Content-Type: application/json" --data-binary "@debezium-connec
 | Service | Port |
 |---|---:|
 | PostgreSQL | 5433 |
-| Kafka | 9092 |
+| Kafka Internal Listener | 9092 |
 | Kafka External Listener | 29092 |
 | Debezium Connect REST API | 8083 |
 
@@ -135,3 +139,38 @@ docker exec shadowbase-kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstra
 - Snapshot and change-event capture.
 - Decimal values handled as strings.
 - Customer and order table change events published to Kafka.
+
+## Backend Integration Configuration
+
+### PostgreSQL Connection Details
+
+| Property | Value |
+|---|---|
+| Host | localhost |
+| Port | 5433 |
+| Database | shadowbase |
+| Username | shadowbase |
+| Password | Use `POSTGRES_PASSWORD` from `.env` |
+
+### Kafka Connection Details
+
+| Application | Bootstrap Server |
+|---|---|
+| Local Spring Boot Application | `localhost:29092` |
+| Docker-based Services | `kafka:9092` |
+
+### Debezium CDC Integration
+
+- REST API: `http://localhost:8083`
+- Connector Name: `shadowbase-postgres-connector`
+- Captured Tables: `public.customers`, `public.orders`
+- Customer Topic: `shadowbase.public.customers`
+- Order Topic: `shadowbase.public.orders`
+
+### Backend Integration Notes
+
+- PostgreSQL logical replication must remain enabled.
+- Spring Boot applications running locally should use `localhost:5433` for PostgreSQL.
+- Kafka consumers running locally should use `localhost:29092`.
+- Applications running inside Docker should use the corresponding Docker service names.
+- Keep database credentials in environment variables. Never commit actual passwords.
