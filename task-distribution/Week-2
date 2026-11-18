@@ -1,25 +1,45 @@
                                    Task Distribution Week 2 [16/11/26 - 23/11/26]
 
-KOTI –Create a temporary database using Testcontainers.
-- Apply the project's base schema to the temporary database.
-- Verify that the database and base schema are initialized successfully.
-- Ensure the setup works when the Spring Boot application starts.
+1. Yash – Frontend & Integration**
+- Connect React frontend with Spring Boot APIs.
+- Implement backend connection status.
+- Display PostgreSQL database status.
+- Integrate Dashboard metrics.
+- Connect SQL Editor with SQL Execution API.
+- Display query results and errors.
 
+2. Koti – Java Backend & PostgreSQL**
+- Complete Spring Boot backend setup.
+- Configure PostgreSQL connection.
+- Complete Testcontainers setup.
+- Create temporary PostgreSQL database.
+- Apply and verify base schema.
+- Implement `/api/health` and database status APIs.
+- Configure CORS.
 
-Kusuma Edara - Configure Debezium to capture changes from mock production database and send events to Kafka.
+3. Kusuma Edara – Docker, Kafka & Debezium**
+- Configure Docker environment.
+- Set up mock production PostgreSQL database.
+- Configure Kafka.
+- Set up Debezium PostgreSQL connector.
+- Enable logical replication.
+- Capture database changes and verify Kafka events.
 
+4. Aditya – SQL Execution API**
+- Develop SQL Execution REST API.
+- Execute SQL queries against the shadow database.
+- Return query results in JSON.
+- Implement SQL error handling.
+- Develop query history API.
+- Test APIs using Postman.
 
-Aditya - Develop query execution and database testing functionality
+Week 2 Final Deliverables:**
+1. Working PostgreSQL shadow database.
+2. Testcontainers integration.
+3. Working Spring Boot APIs.
+4. SQL execution through the backend.
+5. Kafka and Debezium CDC setup.
+6. React frontend connected to backend.
+7. Query results and errors visible on the dashboard.
 
-
-Yash - Build Metrics Dashboard showing Queries Replayed and Error Rates. Connect REST APIs.
-
-
-Week 2 Final Deliverables:
-Working PostgreSQL shadow database.
-Testcontainers integration.
-Working Spring Boot APIs.
-SQL execution through the backend.
-Kafka and Debezium CDC setup.
-React frontend connected to backend.
-Query results and errors visible on the dashboard.
+Everyone should push their work to their assigned GitHub branch and provide a working demonstration of their completed tasks before the end of Week 2.
