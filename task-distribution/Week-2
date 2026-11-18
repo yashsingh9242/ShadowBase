@@ -1,1 +1,25 @@
+                                   Task Distribution Week 2 [16/11/26 - 23/11/26]
 
+KOTI –Create a temporary database using Testcontainers.
+- Apply the project's base schema to the temporary database.
+- Verify that the database and base schema are initialized successfully.
+- Ensure the setup works when the Spring Boot application starts.
+
+
+Kusuma Edara - Configure Debezium to capture changes from mock production database and send events to Kafka.
+
+
+Aditya - Develop query execution and database testing functionality
+
+
+Yash - Build Metrics Dashboard showing Queries Replayed and Error Rates. Connect REST APIs.
+
+
+Week 2 Final Deliverables:
+Working PostgreSQL shadow database.
+Testcontainers integration.
+Working Spring Boot APIs.
+SQL execution through the backend.
+Kafka and Debezium CDC setup.
+React frontend connected to backend.
+Query results and errors visible on the dashboard.
