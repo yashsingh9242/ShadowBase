@@ -1,11 +1,13 @@
-
 import { useEffect, useState } from "react";
 import SQLEditor from "./SQLEditor";
 import MigrationManagement from "./MigrationManagement";
 import QueryHistory from "./QueryHistory";
 import "./Dashboard.css";
 
-function Dashboard({ activePage = "Dashboard" }) {
+function Dashboard({
+  activePage = "Dashboard",
+  connectionStatus = {},
+}) {
   const [queryHistory, setQueryHistory] = useState(() => {
     try {
       const savedHistory = localStorage.getItem(
@@ -19,6 +21,18 @@ function Dashboard({ activePage = "Dashboard" }) {
   });
 
   const [selectedQuery, setSelectedQuery] = useState(null);
+
+  const backendStatus =
+    connectionStatus.backend?.status || "pending";
+
+  const databaseStatus =
+    connectionStatus.database?.status || "pending";
+
+  const getStatusLabel = (status) => {
+    if (status === "connected") return "Connected";
+    if (status === "disconnected") return "Disconnected";
+    return "Waiting for API";
+  };
 
   // Save Query History in Local Storage
   useEffect(() => {
@@ -136,9 +150,18 @@ function Dashboard({ activePage = "Dashboard" }) {
           </p>
         </div>
 
-        <div className="dashboard-live">
-          <span className="live-dot"></span>
-          All Systems Operational
+        <div className="dashboard-connection-status">
+          <div className={`dashboard-status-item status-${backendStatus}`}>
+            <span className="dashboard-status-dot"></span>
+            <span>Backend</span>
+            <strong>{getStatusLabel(backendStatus)}</strong>
+          </div>
+
+          <div className={`dashboard-status-item status-${databaseStatus}`}>
+            <span className="dashboard-status-dot"></span>
+            <span>PostgreSQL</span>
+            <strong>{getStatusLabel(databaseStatus)}</strong>
+          </div>
         </div>
       </section>
 

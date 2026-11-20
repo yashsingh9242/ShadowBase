@@ -1,7 +1,21 @@
-
 import "./Navbar.css";
 
-function Navbar({ workspaceName }) {
+function Navbar({
+  workspaceName,
+  connectionStatus = {},
+}) {
+  const backendStatus =
+    connectionStatus.backend?.status || "pending";
+
+  const databaseStatus =
+    connectionStatus.database?.status || "pending";
+
+  const getStatusLabel = (status) => {
+    if (status === "connected") return "Connected";
+    if (status === "disconnected") return "Disconnected";
+    return "Waiting for API";
+  };
+
   return (
     <nav className="navbar">
       <div className="nav-left">
@@ -17,10 +31,15 @@ function Navbar({ workspaceName }) {
         </div>
       </div>
 
-      <div className="nav-center">
-        <div className="nav-status backend-checking">
+      <div className="nav-center nav-status-group">
+        <div className={`nav-status status-${backendStatus}`}>
           <span className="status-dot"></span>
-          Backend Checking...
+          Backend: {getStatusLabel(backendStatus)}
+        </div>
+
+        <div className={`nav-status status-${databaseStatus}`}>
+          <span className="status-dot"></span>
+          PostgreSQL: {getStatusLabel(databaseStatus)}
         </div>
       </div>
 

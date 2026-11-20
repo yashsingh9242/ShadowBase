@@ -255,3 +255,69 @@
     transform: scale(0.8);
   }
 }
+
+/* Backend and Database Connection Status */
+
+.nav-status-group {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.nav-status-group .nav-status {
+  padding: 9px 11px;
+  font-size: 10px;
+  gap: 7px;
+}
+
+.nav-status.status-connected {
+  color: #86efac;
+  background: rgba(52, 211, 153, 0.08);
+  border-color: rgba(52, 211, 153, 0.25);
+}
+
+.nav-status.status-connected .status-dot {
+  background: #34d399;
+  box-shadow: 0 0 9px #34d399;
+}
+
+.nav-status.status-disconnected {
+  color: #fca5a5;
+  background: rgba(248, 113, 113, 0.08);
+  border-color: rgba(248, 113, 113, 0.25);
+}
+
+.nav-status.status-disconnected .status-dot {
+  background: #f87171;
+  box-shadow: 0 0 9px #f87171;
+}
+
+.nav-status.status-pending {
+  color: #fcd34d;
+  background: rgba(251, 191, 36, 0.08);
+  border-color: rgba(251, 191, 36, 0.25);
+}
+
+.nav-status.status-pending .status-dot {
+  background: #fbbf24;
+  box-shadow: 0 0 9px #fbbf24;
+}
+
+@media (max-width: 1100px) {
+  .nav-status-group {
+    gap: 6px;
+  }
+
+  .nav-status-group .nav-status {
+    font-size: 9px;
+    padding: 8px;
+  }
+}
+
+@media (max-width: 850px) {
+  .nav-status-group {
+    display: none;
+  }
+}

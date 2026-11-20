@@ -1,36 +1,51 @@
-
 import { apiRequest } from "./api";
 
-// Fetch backend health status
-export const getBackendHealth = async () => {
+const BACKEND_HEALTH_ENDPOINT =
+  import.meta.env.VITE_HEALTH_ENDPOINT || "";
+
+const DATABASE_HEALTH_ENDPOINT =
+  import.meta.env.VITE_DATABASE_HEALTH_ENDPOINT || "";
+
+const checkEndpoint = async (endpoint, serviceName) => {
+  if (!endpoint) {
+    return {
+      status: "pending",
+      message: "API endpoint not configured",
+    };
+  }
+
   try {
-    const response = await apiRequest("/api/health");
+    await apiRequest(endpoint);
 
     return {
-      success: true,
-      data: response,
+      status: "connected",
+      message: `${serviceName} connected`,
     };
   } catch (error) {
     return {
-      success: false,
-      error: error.message,
+      status: "disconnected",
+      message: error.message || `${serviceName} connection failed`,
     };
   }
 };
 
-// Fetch PostgreSQL database status
-export const getDatabaseHealth = async () => {
-  try {
-    const response = await apiRequest("/api/health/database");
+export const getBackendHealth = () =>
+  checkEndpoint(BACKEND_HEALTH_ENDPOINT, "Backend");
 
-    return {
-      success: true,
-      data: response,
-    };
-  } catch (error) {
-    return {
-      success: false,
-      error: error.message,
-    };
-  }
+export const getDatabaseHealth = () =>
+  checkEndpoint(DATABASE_HEALTH_ENDPOINT, "Database");
+
+export const getConnectionStatuses = async () => {
+  const [backend, database] = await Promise.all([
+    getBackendHealth(),
+    getDatabaseHealth(),
+  ]);
+
+  return {
+    backend,
+    database,
+  };
 };
+
+export const hasHealthEndpoints = () =>
+  Boolean(BACKEND_HEALTH_ENDPOINT && DATABASE_HEALTH_ENDPOINT);
