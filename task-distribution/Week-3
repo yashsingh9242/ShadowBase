@@ -1,0 +1,42 @@
+                                                          WEEK 3 TASK DISTRIBUTION
+
+We are moving towards **Week 3 – Traffic Replay & Error Logging**.
+
+This week's main objective is to implement SQL traffic replay, test database migrations and display execution errors through our dashboard.
+
+1. Yash Singh**
+- Develop Migration Console / Live Terminal UI.
+- Display SQL execution logs in real time.
+- Show migration errors and success messages.
+- Connect the console with APIs.
+- Improve the dashboard's error display section.
+
+2. Bandi Koteswara Rao**
+- Improve Shadow Database management.
+- Implement SQL query execution APIs.
+- Handle temporary database operations.
+- Integrate database execution results with APIs.
+- Handle database connection and execution errors.
+
+3. Edara Kusuma**
+- Configure Debezium and Kafka event flow.
+- Capture database changes from the mock production database.
+- Ensure CDC events are received by the Kafka consumer.
+- Test event streaming.
+- Resolve integration issues.
+
+4. Aditya Khileri**
+- Develop Java consumer for processing captured events.
+- Implement SQL traffic replay against the Shadow Database.
+- Handle SQL execution failures.
+- Generate error logs and replay status.
+- Work on query processing and validation.
+
+3 FINAL DELIVERABLES**
+1. Database changes should be captured successfully.
+2. Kafka events should reach the backend.
+3. SQL queries should be replayed against the Shadow Database.
+4. SQL errors should be detected and logged.
+5. Frontend should display execution logs and errors.
+
+**Important:** Everyone should complete their assigned tasks, test their modules and keep the team updated about their progress.&#x20;
