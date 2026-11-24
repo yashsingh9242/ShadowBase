@@ -1,5 +1,6 @@
 
 import { useState, useEffect } from "react";
+import MigrationConsole from "./MigrationConsole";
 import "./MigrationManagement.css";
 
 function MigrationManagement() {
@@ -127,7 +128,6 @@ function MigrationManagement() {
 
   return (
     <div className="migration-management">
-      {/* Header */}
       <div className="migration-top-header">
         <div>
           <span className="migration-eyebrow">
@@ -145,7 +145,6 @@ function MigrationManagement() {
         </div>
       </div>
 
-      {/* Statistics */}
       <div className="migration-cards">
         <div className="migration-card total-migrations">
           <div className="migration-stat-top">
@@ -188,7 +187,6 @@ function MigrationManagement() {
         </div>
       </div>
 
-      {/* Migration History */}
       <div className="migration-heading">
         <div>
           <span className="migration-eyebrow">ACTIVITY CENTER</span>
@@ -208,7 +206,6 @@ function MigrationManagement() {
         </button>
       </div>
 
-      {/* Create Form */}
       {showForm && (
         <form className="migration-form" onSubmit={createMigration}>
           <div className="migration-form-heading">
@@ -261,7 +258,6 @@ function MigrationManagement() {
         </form>
       )}
 
-      {/* Search and Filter */}
       <div className="migration-toolbar">
         <div className="migration-search">
           <span>⌕</span>
@@ -296,7 +292,6 @@ function MigrationManagement() {
         </select>
       </div>
 
-      {/* Table Information */}
       <div className="migration-table-info">
         <div>
           <h3>All Migrations</h3>
@@ -310,7 +305,6 @@ function MigrationManagement() {
         </span>
       </div>
 
-      {/* Migration Table */}
       <div className="migration-table">
         <table>
           <thead>
@@ -377,7 +371,6 @@ function MigrationManagement() {
         </table>
       </div>
 
-      {/* Details Modal */}
       {selectedMigration && (
         <div
           className="migration-modal-overlay"
@@ -465,6 +458,8 @@ function MigrationManagement() {
           </div>
         </div>
       )}
+
+      <MigrationConsole />
     </div>
   );
 }

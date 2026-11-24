@@ -25,7 +25,8 @@ function SQLEditor({ onQueryExecuted, selectedQuery }) {
 
   const [savedQueries, setSavedQueries] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+      const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      return Array.isArray(parsed) ? parsed : [];
     } catch {
       return [];
     }
@@ -34,7 +35,6 @@ function SQLEditor({ onQueryExecuted, selectedQuery }) {
   const [selectedSavedQuery, setSelectedSavedQuery] = useState("");
   const runQueryRef = useRef(null);
 
-  // Live Query Statistics
   const queryStats = {
     lines: query ? query.split("\n").length : 0,
     characters: query.length,
@@ -46,12 +46,14 @@ function SQLEditor({ onQueryExecuted, selectedQuery }) {
     size: (new Blob([query]).size / 1024).toFixed(2),
   };
 
-  // Save queries in Local Storage
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(savedQueries));
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(savedQueries));
+    } catch (storageError) {
+      console.error("Unable to save queries:", storageError);
+    }
   }, [savedQueries]);
 
-  // Load previous query from Query History
   useEffect(() => {
     if (selectedQuery) {
       setQuery(selectedQuery.query);
@@ -62,7 +64,6 @@ function SQLEditor({ onQueryExecuted, selectedQuery }) {
     }
   }, [selectedQuery]);
 
-  // Format SQL using PostgreSQL dialect
   const handleFormatQuery = () => {
     if (!query.trim()) {
       setError("Please enter a SQL query before formatting.");
@@ -89,7 +90,6 @@ function SQLEditor({ onQueryExecuted, selectedQuery }) {
     }
   };
 
-  // Copy SQL query
   const handleCopyQuery = async () => {
     if (!query.trim()) {
       setError("Please enter a SQL query before copying.");
@@ -110,7 +110,6 @@ function SQLEditor({ onQueryExecuted, selectedQuery }) {
     }
   };
 
-  // Download SQL File
   const handleDownloadSQL = () => {
     const trimmedQuery = query.trim();
 
@@ -147,7 +146,7 @@ function SQLEditor({ onQueryExecuted, selectedQuery }) {
     }
   };
 
-  // Finish validation
+  // Update Results, Error Details and Dashboard history
   const finishQuery = (queryText, queryStatus, message) => {
     setStatus(queryStatus);
 
@@ -160,11 +159,14 @@ function SQLEditor({ onQueryExecuted, selectedQuery }) {
     }
 
     if (queryText.trim()) {
-      onQueryExecuted?.(queryText.trim(), queryStatus);
+      onQueryExecuted?.(
+        queryText.trim(),
+        queryStatus,
+        message
+      );
     }
   };
 
-  // SQL validation
   const validateQuery = (trimmedQuery) => {
     if (!trimmedQuery) {
       finishQuery("", "error", "Please enter a SQL query.");
@@ -190,7 +192,7 @@ function SQLEditor({ onQueryExecuted, selectedQuery }) {
       finishQuery(
         trimmedQuery,
         "error",
-        "Error: Parentheses do not match."
+        "Parentheses do not match. Please check the opening and closing brackets."
       );
       return;
     }
@@ -207,7 +209,7 @@ function SQLEditor({ onQueryExecuted, selectedQuery }) {
       finishQuery(
         trimmedQuery,
         "error",
-        "Error: SQL query appears incomplete."
+        "SQL query appears incomplete. Please complete the statement before running validation."
       );
       return;
     }
@@ -219,7 +221,6 @@ function SQLEditor({ onQueryExecuted, selectedQuery }) {
     );
   };
 
-  // Run query validation
   const runQuery = useCallback(async () => {
     if (isRunning) return;
 
@@ -236,12 +237,10 @@ function SQLEditor({ onQueryExecuted, selectedQuery }) {
     setIsRunning(false);
   }, [query, isRunning, onQueryExecuted]);
 
-  // Update shortcut reference
   useEffect(() => {
     runQueryRef.current = runQuery;
   }, [runQuery]);
 
-  // Save current query
   const handleSaveQuery = () => {
     const trimmedQuery = query.trim();
 
@@ -270,7 +269,6 @@ function SQLEditor({ onQueryExecuted, selectedQuery }) {
     alert("Query saved successfully!");
   };
 
-  // Load saved query
   const handleLoadSavedQuery = (event) => {
     const queryId = event.target.value;
     setSelectedSavedQuery(queryId);
@@ -288,7 +286,6 @@ function SQLEditor({ onQueryExecuted, selectedQuery }) {
     }
   };
 
-  // Delete saved query
   const handleDeleteSavedQuery = () => {
     if (!selectedSavedQuery) {
       alert("Please select a saved query first.");
@@ -308,7 +305,6 @@ function SQLEditor({ onQueryExecuted, selectedQuery }) {
     setSelectedSavedQuery("");
   };
 
-  // Clear editor
   const clearQuery = () => {
     if (isRunning) return;
 
@@ -565,7 +561,7 @@ function SQLEditor({ onQueryExecuted, selectedQuery }) {
         </p>
       </div>
 
-      {/* Error Section */}
+      {/* Improved Error Details */}
       <div className="sql-output error-panel">
         <div className="output-heading">
           <div className="output-title">
@@ -578,15 +574,22 @@ function SQLEditor({ onQueryExecuted, selectedQuery }) {
           </span>
         </div>
 
-        <p>
-          {isRunning
-            ? "Checking query for validation errors..."
-            : error || "No errors detected. Your query is ready for validation."}
-        </p>
+        {isRunning ? (
+          <p>Checking query for validation errors...</p>
+        ) : error ? (
+          <div>
+            <p>{error}</p>
+            <small>
+              This message is from frontend validation or an editor action.
+              Actual database execution is not connected yet.
+            </small>
+          </div>
+        ) : (
+          <p>No errors detected. Your query is ready for validation.</p>
+        )}
       </div>
     </section>
   );
 }
 
 export default SQLEditor;
-
