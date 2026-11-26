@@ -20,6 +20,7 @@ function Dashboard({
   });
 
   const [selectedQuery, setSelectedQuery] = useState(null);
+  const [consoleLogs, setConsoleLogs] = useState([]);
 
   const backendStatus = connectionStatus.backend?.status || "pending";
   const databaseStatus = connectionStatus.database?.status || "pending";
@@ -54,6 +55,19 @@ function Dashboard({
       newHistoryItem,
       ...previousHistory,
     ]);
+
+    setConsoleLogs((previousLogs) => [
+      {
+        id: newHistoryItem.id,
+        time: new Date().toLocaleTimeString(),
+        type: status === "error" ? "error" : "info",
+        message: status === "error"
+          ? message || "SQL validation failed."
+          : "SQL validation passed. Database execution is not enabled yet.",
+        query,
+      },
+      ...previousLogs,
+    ].slice(0, 200));
   };
 
   const handleReuseQuery = (query) => {
@@ -404,7 +418,9 @@ function Dashboard({
         </div>
 
         <div className="dashboard-component">
-          <MigrationManagement />
+          <MigrationManagement
+            consoleLogs={consoleLogs}
+          />
         </div>
       </section>
     </main>
