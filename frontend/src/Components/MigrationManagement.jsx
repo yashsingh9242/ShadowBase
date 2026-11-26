@@ -3,7 +3,7 @@ import { useState, useEffect } from "react";
 import MigrationConsole from "./MigrationConsole";
 import "./MigrationManagement.css";
 
-function MigrationManagement() {
+function MigrationManagement({ consoleLogs = [] }) {
   const [migrations, setMigrations] = useState(() => {
     try {
       const saved = localStorage.getItem("shadowbase_migrations");
@@ -16,29 +16,7 @@ function MigrationManagement() {
       console.error("Error loading migrations:", error);
     }
 
-    return [
-      {
-        id: "MIG-001",
-        description: "Create Users Table",
-        date: "12 Nov 2026",
-        status: "Completed",
-        sql: "CREATE TABLE users (id INT PRIMARY KEY, name VARCHAR(100));",
-      },
-      {
-        id: "MIG-002",
-        description: "Add Email Column",
-        date: "13 Nov 2026",
-        status: "Pending",
-        sql: "ALTER TABLE users ADD email VARCHAR(100);",
-      },
-      {
-        id: "MIG-003",
-        description: "Update Database Schema",
-        date: "13 Nov 2026",
-        status: "Failed",
-        sql: "ALTER TABLE students ADD age INT;",
-      },
-    ];
+    return [];
   });
 
   const [showForm, setShowForm] = useState(false);
@@ -71,7 +49,7 @@ function MigrationManagement() {
   ).length;
 
   const pendingMigrations = migrations.filter(
-    (m) => m.status === "Pending"
+    (m) => m.status === "Pending" || m.status === "Draft"
   ).length;
 
   const createMigration = (e) => {
@@ -90,7 +68,7 @@ function MigrationManagement() {
         month: "short",
         year: "numeric",
       }),
-      status: "Pending",
+      status: "Draft",
       sql: sql.trim(),
     };
 
@@ -287,6 +265,7 @@ function MigrationManagement() {
         >
           <option value="All">All Status</option>
           <option value="Completed">Completed</option>
+          <option value="Draft">Draft</option>
           <option value="Pending">Pending</option>
           <option value="Failed">Failed</option>
         </select>
@@ -459,7 +438,7 @@ function MigrationManagement() {
         </div>
       )}
 
-      <MigrationConsole />
+      <MigrationConsole logs={consoleLogs} />
     </div>
   );
 }
