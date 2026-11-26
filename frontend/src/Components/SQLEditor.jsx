@@ -22,6 +22,7 @@ function SQLEditor({ onQueryExecuted, selectedQuery }) {
   const [status, setStatus] = useState("idle");
   const [isRunning, setIsRunning] = useState(false);
   const [copyStatus, setCopyStatus] = useState(false);
+  const [editorLayout, setEditorLayout] = useState("standard");
 
   const [savedQueries, setSavedQueries] = useState(() => {
     try {
@@ -106,6 +107,38 @@ function SQLEditor({ onQueryExecuted, selectedQuery }) {
     } catch {
       setCopyStatus(false);
       setError("Unable to copy query. Please check clipboard permissions.");
+      setResult("");
+    }
+  };
+
+  const handleExportSavedQueries = () => {
+    if (savedQueries.length === 0) {
+      setError("There are no saved SQL scripts to export yet.");
+      setResult("");
+      return;
+    }
+
+    try {
+      const exportPayload = savedQueries.map((item) =>
+        `-- ${item.name}\\n-- Saved: ${item.date || "Unknown date"}\\n${item.query}`
+      ).join("\\n\\n");
+
+      const blob = new Blob([exportPayload], {
+        type: "text/sql;charset=utf-8",
+      });
+      const downloadUrl = URL.createObjectURL(blob);
+      const downloadLink = document.createElement("a");
+      downloadLink.href = downloadUrl;
+      downloadLink.download = "shadowbase-saved-scripts.sql";
+      document.body.appendChild(downloadLink);
+      downloadLink.click();
+      document.body.removeChild(downloadLink);
+      URL.revokeObjectURL(downloadUrl);
+
+      setError("");
+      setResult(`${savedQueries.length} saved SQL script(s) exported successfully.`);
+    } catch {
+      setError("Unable to export saved SQL scripts. Please try again.");
       setResult("");
     }
   };
@@ -339,15 +372,27 @@ function SQLEditor({ onQueryExecuted, selectedQuery }) {
           <span>query.sql</span>
         </div>
 
-        <span className="editor-mode">
-          PostgreSQL Mode · Ctrl + Enter to Run
-        </span>
+        <div className="editor-toolbar-actions">
+          <span className="editor-mode">
+            PostgreSQL Mode · Ctrl + Enter to Run
+          </span>
+          <button
+            type="button"
+            className="editor-layout-toggle"
+            onClick={() => setEditorLayout((current) =>
+              current === "standard" ? "expanded" : "standard"
+            )}
+            aria-pressed={editorLayout === "expanded"}
+          >
+            {editorLayout === "expanded" ? "↙ Compact view" : "↗ Expand editor"}
+          </button>
+        </div>
       </div>
 
       {/* Monaco Editor */}
-      <div className="editor-container">
+      <div className={`editor-container ${editorLayout === "expanded" ? "editor-container-expanded" : ""}`}>
         <Editor
-          height="320px"
+          height={editorLayout === "expanded" ? "520px" : "320px"}
           defaultLanguage="sql"
           theme="vs-dark"
           value={query}
@@ -458,6 +503,15 @@ function SQLEditor({ onQueryExecuted, selectedQuery }) {
             disabled={isRunning}
           >
             + Save Query
+          </button>
+
+          <button
+            className="export-saved-query-btn"
+            type="button"
+            onClick={handleExportSavedQueries}
+            disabled={savedQueries.length === 0 || isRunning}
+          >
+            ⤓ Export All
           </button>
 
           <button
