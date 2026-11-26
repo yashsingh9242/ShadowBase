@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import "./MigrationConsole.css";
 
 function MigrationConsole({ logs = [] }) {
@@ -7,12 +7,6 @@ function MigrationConsole({ logs = [] }) {
   const [clearBoundaryId, setClearBoundaryId] = useState(null);
   // Frontend-only activity console. Backend execution is intentionally deferred.
   const consoleStatus = "local";
-
-  useEffect(() => {
-    if (logs.length > 0 && logs[0].id !== clearBoundaryId) {
-      // New activity after clearing becomes visible automatically.
-    }
-  }, [logs, clearBoundaryId]);
 
   const visibleLogs = clearBoundaryId
     ? logs.slice(0, Math.max(0, logs.findIndex((log) => log.id === clearBoundaryId)))
@@ -26,7 +20,7 @@ function MigrationConsole({ logs = [] }) {
   });
 
   const clearConsole = () => {
-    setClearBoundaryId(logs[0]?.id || `empty-${Date.now()}`);
+    setClearBoundaryId(logs[0]?.id || null);
   };
 
   const getLogClass = (type) => {
