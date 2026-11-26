@@ -1,22 +1,20 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import Navbar from "./Components/Navbar";
 import Dashboard from "./Components/Dashboard";
 import Sidebar from "./Components/Sidebar";
 import Settings from "./Components/Settings";
 
-import { getConnectionStatuses } from "./services/healthService";
-
 import "./App.css";
 
 const initialConnectionStatus = {
   backend: {
     status: "pending",
-    message: "Waiting for API",
+    message: "Backend integration planned after Week 4",
   },
   database: {
     status: "pending",
-    message: "Waiting for API",
+    message: "Database integration planned after Week 4",
   },
 };
 
@@ -38,28 +36,6 @@ function App() {
       return "My Database";
     }
   });
-
-  // Check Backend and Database Connectivity
-  useEffect(() => {
-    let isMounted = true;
-
-    const checkConnections = async () => {
-      const result = await getConnectionStatuses();
-
-      if (isMounted) {
-        setConnectionStatus(result);
-      }
-    };
-
-    checkConnections();
-
-    const intervalId = setInterval(checkConnections, 10000);
-
-    return () => {
-      isMounted = false;
-      clearInterval(intervalId);
-    };
-  }, []);
 
   const renderPage = () => {
     switch (activePage) {
