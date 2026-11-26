@@ -53,13 +53,13 @@ public class KafkaConsumerApp {
 
             System.out.println("SHADOWBASE LIVE CDC CONSUMER STARTED");
             System.out.println("Dashboard: http://localhost:8091");
-            System.out.println("Listening to customers and orders...");
 
             while (true) {
                 ConsumerRecords<String, String> records =
                         consumer.poll(Duration.ofSeconds(1));
 
                 for (ConsumerRecord<String, String> record : records) {
+
                     String eventId = record.topic() + "-"
                             + record.partition() + "-"
                             + record.offset();
@@ -71,9 +71,8 @@ public class KafkaConsumerApp {
                     event.put("partition", record.partition());
                     event.put("offset", record.offset());
 
-                    ArrayNode history = mapper.createArrayNode();
-                    history.add("RECEIVED");
-                    event.set("statusHistory", history);
+                    event.set("statusHistory",
+                            mapper.createArrayNode().add("RECEIVED"));
                     event.put("status", "RECEIVED");
                     publish(event);
 
@@ -108,19 +107,24 @@ public class KafkaConsumerApp {
                         }
 
                         updateStatus(event, "PROCESSED");
-
-                        // Commit only after successful processing.
                         consumer.commitSync();
-
                         updateStatus(event, "COMMITTED");
 
                         System.out.println("EVENT: " + eventId
                                 + " | STATUS: COMMITTED");
 
                     } catch (Exception e) {
+                        event.put("error",
+                                e.getMessage() == null
+                                        ? "Unknown processing error"
+                                        : e.getMessage());
+                        event.put("exceptionType",
+                                e.getClass().getSimpleName());
+
                         updateStatus(event, "FAILED");
                         System.err.println("FAILED EVENT: " + eventId);
                         e.printStackTrace();
+
                         throw new RuntimeException(
                                 "CDC event processing failed", e);
                     }
@@ -179,6 +183,7 @@ public class KafkaConsumerApp {
             exchange.getResponseHeaders().set(
                     "Content-Type", "text/event-stream; charset=UTF-8");
             exchange.getResponseHeaders().set("Cache-Control", "no-cache");
+            exchange.getResponseHeaders().set("Connection", "keep-alive");
             exchange.sendResponseHeaders(200, 0);
 
             OutputStream out = exchange.getResponseBody();
@@ -235,6 +240,7 @@ public class KafkaConsumerApp {
             exchange.getResponseHeaders().set(
                     "Content-Type", "text/html; charset=UTF-8");
             exchange.sendResponseHeaders(200, page.length);
+
             try (OutputStream out = exchange.getResponseBody()) {
                 out.write(page);
             }
@@ -260,123 +266,645 @@ public class KafkaConsumerApp {
     private static String dashboardHtml() {
         return """
         <!DOCTYPE html>
-        <html>
+        <html lang="en">
         <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>ShadowBase Live CDC Dashboard</title>
+        <title>ShadowBase | Live CDC Monitor</title>
+
         <style>
+        * { box-sizing: border-box; }
+
+        html {
+            scroll-behavior: smooth;
+            scroll-padding-top: 20px;
+        }
+
         body {
             margin: 0;
-            padding: 25px;
-            background: #101827;
-            color: #e5e7eb;
+            background: #080f1d;
+            color: #e5eaf3;
             font-family: Arial, sans-serif;
         }
-        h1 { color: #60a5fa; }
-        .summary {
+
+        .layout {
             display: flex;
-            flex-wrap: wrap;
-            gap: 12px;
-            margin: 20px 0;
+            min-height: 100vh;
         }
-        .box {
-            background: #1e293b;
-            padding: 16px;
-            border-radius: 10px;
-            min-width: 130px;
+
+        .sidebar {
+            width: 225px;
+            background: #0c1525;
+            border-right: 1px solid #243249;
+            padding: 25px 18px;
+            flex-shrink: 0;
+            position: sticky;
+            top: 0;
+            height: 100vh;
         }
-        .number {
-            font-size: 25px;
+
+        .brand {
+            font-size: 23px;
             font-weight: bold;
-            margin-top: 8px;
+            color: #60a5fa;
+            margin-bottom: 8px;
         }
-        .event {
-            background: #1e293b;
-            border: 1px solid #334155;
-            padding: 16px;
+
+        .subtitle {
+            color: #8291a8;
+            font-size: 12px;
+            margin-bottom: 35px;
+        }
+
+        .nav {
+            display: block;
+            padding: 13px;
+            border-radius: 8px;
+            background: transparent;
+            color: #a9b8cc;
+            margin-bottom: 10px;
+            font-size: 14px;
+            text-decoration: none;
+            cursor: pointer;
+            transition: background 0.2s, color 0.2s;
+        }
+
+        .nav:hover,
+        .nav.active {
+            background: #172943;
+            color: #93c5fd;
+        }
+
+        .main {
+            flex: 1;
+            min-width: 0;
+            padding: 28px;
+        }
+
+        .topbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            flex-wrap: wrap;
+            margin-bottom: 25px;
+            scroll-margin-top: 20px;
+        }
+
+        h1 { font-size: 25px; margin: 0 0 7px; }
+        .muted { color: #8291a8; font-size: 13px; }
+
+        .connection {
+            color: #fbbf24;
+            background: #292414;
+            border: 1px solid #65501e;
+            border-radius: 20px;
+            padding: 9px 14px;
+            font-size: 12px;
+        }
+
+        .pipeline {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 13px;
+            margin-bottom: 25px;
+            scroll-margin-top: 20px;
+        }
+
+        .pipe {
+            background: #111d30;
+            border: 1px solid #263750;
+            border-radius: 11px;
+            padding: 17px;
+        }
+
+        .pipe strong { display: block; margin-bottom: 9px; }
+        .pipe small { color: #8291a8; }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+            gap: 13px;
+            margin-bottom: 22px;
+        }
+
+        .stat, .panel {
+            background: #111d30;
+            border: 1px solid #263750;
+            border-radius: 11px;
+            padding: 18px;
+        }
+
+        .stat-label { color: #9aa9bd; font-size: 13px; }
+        .number {
+            font-size: 29px;
+            font-weight: bold;
+            margin-top: 10px;
+        }
+
+        .blue { color: #60a5fa; }
+        .green { color: #4ade80; }
+        .yellow { color: #fbbf24; }
+        .red { color: #fb7185; }
+
+        .grid-two {
+            display: grid;
+            grid-template-columns: 1.4fr 1fr;
+            gap: 17px;
+            margin-bottom: 20px;
+        }
+
+        h2 { font-size: 17px; margin: 0 0 18px; }
+
+        canvas {
+            width: 100%;
+            height: 180px;
+            display: block;
+        }
+
+        .operations {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .op-row {
+            display: flex;
+            justify-content: space-between;
+            color: #cbd5e1;
+            font-size: 13px;
+        }
+
+        .bar {
+            height: 7px;
+            background: #25344b;
             border-radius: 10px;
-            margin-bottom: 12px;
+            margin-top: 7px;
+            overflow: hidden;
+        }
+
+        .bar-fill {
+            height: 100%;
+            background: #60a5fa;
+            width: 0%;
+        }
+
+        .filters {
+            display: grid;
+            grid-template-columns: 2fr 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        input, select {
+            width: 100%;
+            background: #0b1627;
+            border: 1px solid #34445d;
+            color: #e5eaf3;
+            border-radius: 7px;
+            padding: 11px;
+            outline: none;
+        }
+
+        .event {
+            background: #0c192b;
+            border: 1px solid #293c57;
+            border-radius: 9px;
+            padding: 16px;
+            margin-bottom: 11px;
             overflow-wrap: anywhere;
         }
-        .status { color: #4ade80; font-weight: bold; }
+
+        .event-head {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .event-title { font-weight: bold; color: #93c5fd; }
+
+        .tag {
+            display: inline-block;
+            padding: 5px 9px;
+            border-radius: 15px;
+            background: #1d3552;
+            color: #bfdbfe;
+            font-size: 11px;
+        }
+
+        .event-meta {
+            color: #9aa9bd;
+            font-size: 12px;
+            line-height: 1.9;
+            margin-top: 9px;
+        }
+
+        details {
+            border-top: 1px solid #293c57;
+            margin-top: 12px;
+            padding-top: 10px;
+            color: #93c5fd;
+            cursor: pointer;
+        }
+
         pre {
             white-space: pre-wrap;
             overflow-wrap: anywhere;
+            background: #080f1d;
+            padding: 12px;
+            border-radius: 7px;
             color: #cbd5e1;
+            font-size: 12px;
+        }
+
+        .error-card {
+            border-left: 3px solid #fb7185;
+        }
+
+        .empty {
+            color: #8291a8;
+            text-align: center;
+            padding: 25px;
+        }
+
+        #eventsPanel,
+        #errorsPanel {
+            scroll-margin-top: 20px;
+        }
+
+        @media(max-width: 1000px) {
+            .sidebar { width: 180px; }
+            .stats { grid-template-columns: repeat(3, 1fr); }
+            .pipeline { grid-template-columns: repeat(2, 1fr); }
+        }
+
+        @media(max-width: 700px) {
+            .sidebar { display: none; }
+            .main { padding: 17px; }
+            .stats { grid-template-columns: repeat(2, 1fr); }
+            .grid-two { grid-template-columns: 1fr; }
+            .filters { grid-template-columns: 1fr; }
         }
         </style>
         </head>
-        <body>
-        <h1>ShadowBase Live CDC Dashboard</h1>
-        <p id="connection">Connecting...</p>
 
-        <div class="summary">
-            <div class="box">Total Events<div class="number" id="total">0</div></div>
-            <div class="box">Processed<div class="number" id="processed">0</div></div>
-            <div class="box">Committed<div class="number" id="committed">0</div></div>
-            <div class="box">Dashboard ACK<div class="number" id="acked">0</div></div>
-            <div class="box">Failed<div class="number" id="failed">0</div></div>
+        <body>
+        <div class="layout">
+
+        <aside class="sidebar">
+            <div class="brand">ShadowBase</div>
+            <div class="subtitle">DATABASE CDC PLATFORM</div>
+
+            <a class="nav active" href="#overview">◈ Live CDC Monitor</a>
+            <a class="nav" href="#pipeline">⇄ CDC Pipeline</a>
+            <a class="nav" href="#eventsPanel">◷ Event History</a>
+            <a class="nav" href="#errorsPanel">⚠ Error Monitoring</a>
+        </aside>
+
+        <main class="main">
+
+        <div class="topbar" id="overview">
+            <div>
+                <h1>Live CDC Monitoring</h1>
+                <div class="muted">Real-time database change event tracking</div>
+            </div>
+            <div class="connection" id="connection">● Connecting...</div>
         </div>
 
-        <h2>Live CDC Events</h2>
-        <div id="events"></div>
+        <section class="pipeline" id="pipeline">
+            <div class="pipe">
+                <strong>PostgreSQL</strong>
+                <small>Source Database</small>
+            </div>
+            <div class="pipe">
+                <strong>Debezium</strong>
+                <small>CDC Connector</small>
+            </div>
+            <div class="pipe">
+                <strong>Apache Kafka</strong>
+                <small>Event Streaming</small>
+            </div>
+            <div class="pipe">
+                <strong>Java Consumer</strong>
+                <small id="consumerState">Connecting...</small>
+            </div>
+        </section>
+
+        <section class="stats">
+            <div class="stat">
+                <div class="stat-label">Total Events</div>
+                <div class="number blue" id="total">0</div>
+            </div>
+            <div class="stat">
+                <div class="stat-label">Processed</div>
+                <div class="number" id="processed">0</div>
+            </div>
+            <div class="stat">
+                <div class="stat-label">Committed</div>
+                <div class="number green" id="committed">0</div>
+            </div>
+            <div class="stat">
+                <div class="stat-label">Dashboard ACK</div>
+                <div class="number yellow" id="acked">0</div>
+            </div>
+            <div class="stat">
+                <div class="stat-label">Failed</div>
+                <div class="number red" id="failed">0</div>
+            </div>
+        </section>
+
+        <section class="grid-two">
+            <div class="panel">
+                <h2>Recent CDC Activity</h2>
+                <canvas id="activityChart"></canvas>
+            </div>
+
+            <div class="panel">
+                <h2>Operation Distribution</h2>
+                <div class="operations" id="operations"></div>
+            </div>
+        </section>
+
+        <section class="panel" id="eventsPanel" style="margin-bottom:20px">
+            <h2>CDC Event Monitor</h2>
+
+            <div class="filters">
+                <input id="search" placeholder="Search event ID, table, topic...">
+
+                <select id="operationFilter">
+                    <option value="">All Operations</option>
+                    <option value="c">INSERT</option>
+                    <option value="u">UPDATE</option>
+                    <option value="d">DELETE</option>
+                    <option value="r">READ</option>
+                    <option value="TOMBSTONE">TOMBSTONE</option>
+                </select>
+
+                <select id="statusFilter">
+                    <option value="">All Statuses</option>
+                    <option value="RECEIVED">RECEIVED</option>
+                    <option value="PROCESSED">PROCESSED</option>
+                    <option value="COMMITTED">COMMITTED</option>
+                    <option value="DASHBOARD_ACKNOWLEDGED">ACKNOWLEDGED</option>
+                    <option value="FAILED">FAILED</option>
+                </select>
+            </div>
+
+            <div id="events">
+                <div class="empty">Waiting for CDC events...</div>
+            </div>
+        </section>
+
+        <section class="panel" id="errorsPanel">
+            <h2>Error Monitoring</h2>
+            <div id="errors" class="muted">No processing errors recorded.</div>
+        </section>
+
+        </main>
+        </div>
 
         <script>
         const eventMap = new Map();
 
-        function addText(parent, tag, value) {
-            const el = document.createElement(tag);
-            el.textContent = value;
-            parent.appendChild(el);
-            return el;
+        function operationName(op) {
+            return ({
+                c: "INSERT",
+                u: "UPDATE",
+                d: "DELETE",
+                r: "READ",
+                TOMBSTONE: "TOMBSTONE"
+            })[op] || op || "UNKNOWN";
         }
 
-        function render() {
-            const list = [...eventMap.values()].reverse();
-
+        function renderStats(list) {
             document.getElementById("total").textContent = list.length;
+
             document.getElementById("processed").textContent =
                 list.filter(e => (e.statusHistory || []).includes("PROCESSED")).length;
+
             document.getElementById("committed").textContent =
                 list.filter(e => (e.statusHistory || []).includes("COMMITTED")).length;
+
             document.getElementById("acked").textContent =
                 list.filter(e => e.status === "DASHBOARD_ACKNOWLEDGED").length;
+
             document.getElementById("failed").textContent =
                 list.filter(e => e.status === "FAILED").length;
+        }
 
+        function renderOperations(list) {
+            const container = document.getElementById("operations");
+            container.replaceChildren();
+
+            const counts = {
+                INSERT: 0,
+                UPDATE: 0,
+                DELETE: 0,
+                READ: 0,
+                TOMBSTONE: 0
+            };
+
+            list.forEach(e => {
+                const name = operationName(e.operation);
+                if (counts[name] !== undefined) counts[name]++;
+            });
+
+            const total = Math.max(list.length, 1);
+
+            Object.entries(counts).forEach(([name, count]) => {
+                const row = document.createElement("div");
+
+                const label = document.createElement("div");
+                label.className = "op-row";
+                label.textContent = name + " — " + count;
+
+                const bar = document.createElement("div");
+                bar.className = "bar";
+
+                const fill = document.createElement("div");
+                fill.className = "bar-fill";
+                fill.style.width = (count / total * 100) + "%";
+
+                bar.appendChild(fill);
+                row.append(label, bar);
+                container.appendChild(row);
+            });
+        }
+
+        function drawChart(list) {
+            const canvas = document.getElementById("activityChart");
+            const ctx = canvas.getContext("2d");
+            const width = canvas.clientWidth;
+            const height = 180;
+            const ratio = window.devicePixelRatio || 1;
+
+            canvas.width = width * ratio;
+            canvas.height = height * ratio;
+            ctx.scale(ratio, ratio);
+            ctx.clearRect(0, 0, width, height);
+
+            const buckets = Array(10).fill(0);
+            const now = Date.now();
+
+            list.forEach(e => {
+                const time = new Date(e.receivedAt).getTime();
+                if (!Number.isFinite(time)) return;
+
+                const minutes = Math.floor((now - time) / 60000);
+                if (minutes >= 0 && minutes < 10) {
+                    buckets[9 - minutes]++;
+                }
+            });
+
+            const max = Math.max(...buckets, 1);
+            const barWidth = Math.max(8, (width - 35) / 10 - 5);
+
+            ctx.fillStyle = "#60a5fa";
+            buckets.forEach((value, i) => {
+                const barHeight = (value / max) * 125;
+                const x = 20 + i * ((width - 30) / 10);
+                ctx.fillRect(x, 145 - barHeight, barWidth, barHeight);
+            });
+
+            ctx.fillStyle = "#8291a8";
+            ctx.font = "10px Arial";
+            ctx.fillText("10 min ago", 15, 169);
+            ctx.fillText("Now", Math.max(20, width - 40), 169);
+        }
+
+        function renderEvents(list) {
             const container = document.getElementById("events");
             container.replaceChildren();
+
+            if (!list.length) {
+                container.innerHTML =
+                    '<div class="empty">No matching CDC events.</div>';
+                return;
+            }
 
             list.forEach(e => {
                 const card = document.createElement("div");
                 card.className = "event";
 
-                addText(card, "h3",
-                    (e.table || "unknown") + " — " + (e.operation || "unknown"));
-                addText(card, "p", "Event ID: " + e.eventId);
-                addText(card, "p", "Database: " + e.database);
-                addText(card, "p", "Topic: " + e.topic);
-                addText(card, "p",
-                    "Partition: " + e.partition + " | Offset: " + e.offset);
+                if (e.status === "FAILED") card.classList.add("error-card");
 
-                const status = addText(card, "p", "Status: " + e.status);
-                status.className = "status";
+                const head = document.createElement("div");
+                head.className = "event-head";
 
-                addText(card, "p",
-                    "History: " + (e.statusHistory || []).join(" → "));
-                addText(card, "p", "Received: " + e.receivedAt);
+                const title = document.createElement("div");
+                title.className = "event-title";
+                title.textContent =
+                    (e.table || "unknown") + " — " + operationName(e.operation);
+
+                const tag = document.createElement("span");
+                tag.className = "tag";
+                tag.textContent = e.status || "UNKNOWN";
+
+                head.append(title, tag);
+                card.appendChild(head);
+
+                const meta = document.createElement("div");
+                meta.className = "event-meta";
+                meta.textContent =
+                    "Event ID: " + e.eventId +
+                    " | Database: " + e.database +
+                    " | Topic: " + e.topic +
+                    " | Partition: " + e.partition +
+                    " | Offset: " + e.offset +
+                    " | Received: " + e.receivedAt;
+
+                card.appendChild(meta);
+
+                const history = document.createElement("div");
+                history.className = "event-meta";
+                history.textContent =
+                    "Status History: " +
+                    (e.statusHistory || []).join(" → ");
+
+                card.appendChild(history);
 
                 const details = document.createElement("details");
-                addText(details, "summary", "Before / After data");
-                addText(details, "b", "Before");
-                addText(details, "pre", JSON.stringify(e.before, null, 2));
-                addText(details, "b", "After");
-                addText(details, "pre", JSON.stringify(e.after, null, 2));
+                const summary = document.createElement("summary");
+                summary.textContent = "View Before / After JSON";
+                details.appendChild(summary);
+
+                const beforeTitle = document.createElement("p");
+                beforeTitle.textContent = "Before";
+                details.appendChild(beforeTitle);
+
+                const before = document.createElement("pre");
+                before.textContent = JSON.stringify(e.before, null, 2);
+                details.appendChild(before);
+
+                const afterTitle = document.createElement("p");
+                afterTitle.textContent = "After";
+                details.appendChild(afterTitle);
+
+                const after = document.createElement("pre");
+                after.textContent = JSON.stringify(e.after, null, 2);
+                details.appendChild(after);
 
                 card.appendChild(details);
                 container.appendChild(card);
             });
+        }
+
+        function renderErrors(list) {
+            const container = document.getElementById("errors");
+            container.replaceChildren();
+
+            const failures = list.filter(e => e.status === "FAILED");
+
+            if (!failures.length) {
+                container.textContent = "No processing errors recorded.";
+                return;
+            }
+
+            failures.forEach(e => {
+                const card = document.createElement("div");
+                card.className = "event error-card";
+
+                const title = document.createElement("strong");
+                title.textContent = e.eventId + " — " +
+                    (e.exceptionType || "Processing Error");
+
+                const message = document.createElement("p");
+                message.textContent = e.error || "Error details unavailable.";
+
+                card.append(title, message);
+                container.appendChild(card);
+            });
+        }
+
+        function render() {
+            const list = [...eventMap.values()].reverse();
+
+            renderStats(list);
+            renderOperations(list);
+            drawChart(list);
+            renderErrors(list);
+
+            const search = document.getElementById("search")
+                    .value.toLowerCase();
+
+            const operation =
+                    document.getElementById("operationFilter").value;
+
+            const status =
+                    document.getElementById("statusFilter").value;
+
+            const filtered = list.filter(e => {
+                const text = [
+                    e.eventId, e.topic, e.table, e.database
+                ].join(" ").toLowerCase();
+
+                return text.includes(search) &&
+                    (!operation || e.operation === operation) &&
+                    (!status || e.status === status);
+            });
+
+            renderEvents(filtered);
         }
 
         async function acknowledge(e) {
@@ -394,31 +922,65 @@ public class KafkaConsumerApp {
         }
 
         async function start() {
-            const response = await fetch("/api/events");
-            const existing = await response.json();
+            try {
+                const response = await fetch("/api/events");
+                const existing = await response.json();
 
-            existing.forEach(e => eventMap.set(e.eventId, e));
-            render();
-
-            const stream = new EventSource("/events");
-
-            stream.onopen = () => {
-                document.getElementById("connection").textContent =
-                    "LIVE — Connected to ShadowBase event stream";
-            };
-
-            stream.onerror = () => {
-                document.getElementById("connection").textContent =
-                    "Reconnecting to event stream...";
-            };
-
-            stream.addEventListener("cdc", event => {
-                const data = JSON.parse(event.data);
-                eventMap.set(data.eventId, data);
+                existing.forEach(e => eventMap.set(e.eventId, e));
                 render();
-                acknowledge(data);
-            });
+
+                const stream = new EventSource("/events");
+
+                stream.onopen = () => {
+                    document.getElementById("connection").textContent =
+                        "● LIVE — Event Stream Connected";
+
+                    document.getElementById("consumerState").textContent =
+                        "Event stream connected";
+                };
+
+                stream.onerror = () => {
+                    document.getElementById("connection").textContent =
+                        "● Reconnecting...";
+
+                    document.getElementById("consumerState").textContent =
+                        "Reconnecting...";
+                };
+
+                stream.addEventListener("cdc", event => {
+                    const data = JSON.parse(event.data);
+                    eventMap.set(data.eventId, data);
+                    render();
+                    acknowledge(data);
+                });
+
+            } catch (error) {
+                document.getElementById("connection").textContent =
+                    "● API connection failed";
+
+                document.getElementById("consumerState").textContent =
+                    "Connection failed";
+
+                console.error(error);
+            }
         }
+
+        // Update active sidebar item when a navigation link is clicked.
+        document.querySelectorAll(".sidebar .nav").forEach(link => {
+            link.addEventListener("click", () => {
+                document.querySelectorAll(".sidebar .nav")
+                    .forEach(item => item.classList.remove("active"));
+
+                link.classList.add("active");
+            });
+        });
+
+        ["search", "operationFilter", "statusFilter"].forEach(id => {
+            document.getElementById(id).addEventListener("input", render);
+            document.getElementById(id).addEventListener("change", render);
+        });
+
+        window.addEventListener("resize", render);
 
         start();
         </script>
