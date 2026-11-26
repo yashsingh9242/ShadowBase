@@ -616,3 +616,59 @@
     min-width: 0;
   }
 }
+
+/* Week 4: responsive editor layout and saved-script export controls */
+.editor-toolbar-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  min-width: 0;
+}
+.editor-layout-toggle,
+.export-saved-query-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 8px 12px;
+  border: 1px solid rgba(129, 140, 248, 0.28);
+  border-radius: 8px;
+  color: #c7d2fe;
+  background: rgba(99, 102, 241, 0.12);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.editor-layout-toggle:hover,
+.export-saved-query-btn:hover:not(:disabled) {
+  border-color: rgba(129, 140, 248, 0.6);
+  background: rgba(99, 102, 241, 0.22);
+  transform: translateY(-1px);
+}
+.export-saved-query-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.editor-container-expanded {
+  border-color: rgba(129, 140, 248, 0.5);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.08);
+}
+@media (max-width: 768px) {
+  .editor-toolbar-actions {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  .editor-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+@media (max-width: 520px) {
+  .editor-layout-toggle,
+  .export-saved-query-btn {
+    width: 100%;
+  }
+}
