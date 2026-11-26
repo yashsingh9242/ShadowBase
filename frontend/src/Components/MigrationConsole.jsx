@@ -1,13 +1,24 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import "./MigrationConsole.css";
 
 function MigrationConsole({ logs = [] }) {
   const [activeTab, setActiveTab] = useState("execution");
+  const [clearBoundaryId, setClearBoundaryId] = useState(null);
   // Frontend-only activity console. Backend execution is intentionally deferred.
   const consoleStatus = "local";
 
-  const filteredLogs = logs.filter((log) => {
+  useEffect(() => {
+    if (logs.length > 0 && logs[0].id !== clearBoundaryId) {
+      // New activity after clearing becomes visible automatically.
+    }
+  }, [logs, clearBoundaryId]);
+
+  const visibleLogs = clearBoundaryId
+    ? logs.slice(0, Math.max(0, logs.findIndex((log) => log.id === clearBoundaryId)))
+    : logs;
+
+  const filteredLogs = visibleLogs.filter((log) => {
     if (activeTab === "execution") return log.type !== "system";
     if (activeTab === "errors") return log.type === "error";
     if (activeTab === "system") return log.type === "system";
@@ -15,7 +26,7 @@ function MigrationConsole({ logs = [] }) {
   });
 
   const clearConsole = () => {
-    // Logs are owned by the parent workspace; this view stays read-only.
+    setClearBoundaryId(logs[0]?.id || `empty-${Date.now()}`);
   };
 
   const getLogClass = (type) => {
