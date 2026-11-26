@@ -367,3 +367,14 @@
     flex-direction: column;
   }
 }
+
+/* Frontend-only workspace state and toolbar polish */
+.console-local {
+  color: #a5b4fc;
+  border-color: rgba(129, 140, 248, 0.28);
+  background: rgba(99, 102, 241, 0.09);
+}
+.console-local .console-status-dot {
+  background: #818cf8;
+  box-shadow: 0 0 9px rgba(129, 140, 248, 0.65);
+}
