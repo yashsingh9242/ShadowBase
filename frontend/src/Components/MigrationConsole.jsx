@@ -2,12 +2,10 @@
 import { useState } from "react";
 import "./MigrationConsole.css";
 
-function MigrationConsole() {
+function MigrationConsole({ logs = [] }) {
   const [activeTab, setActiveTab] = useState("execution");
-  const [logs, setLogs] = useState([]);
-
-  // Backend API connect hone tak console waiting state mein rahega.
-  const consoleStatus = "waiting";
+  // Frontend-only activity console. Backend execution is intentionally deferred.
+  const consoleStatus = "local";
 
   const filteredLogs = logs.filter((log) => {
     if (activeTab === "execution") return log.type !== "system";
@@ -17,7 +15,7 @@ function MigrationConsole() {
   });
 
   const clearConsole = () => {
-    setLogs([]);
+    // Logs are owned by the parent workspace; this view stays read-only.
   };
 
   const getLogClass = (type) => {
@@ -38,20 +36,20 @@ function MigrationConsole() {
     if (activeTab === "errors") {
       return {
         title: "No error output available",
-        description: "Migration errors will appear here when execution API is connected.",
+        description: "Frontend validation errors will appear here. Database errors will be added after backend integration.",
       };
     }
 
     if (activeTab === "system") {
       return {
         title: "No system messages available",
-        description: "System events and connection updates will appear here.",
+        description: "Workspace events will appear here as you create and manage migration drafts.",
       };
     }
 
     return {
       title: "No execution logs available",
-      description: "Execution logs will appear here when the backend API is connected.",
+      description: "Run SQL validation or create a migration draft to see frontend activity here. Database execution starts after Week 4.",
     };
   };
 
@@ -68,7 +66,7 @@ function MigrationConsole() {
 
         <div className={`console-status console-${consoleStatus}`}>
           <span className="console-status-dot"></span>
-          {consoleStatus === "connected" ? "Connected" : "Waiting for API"}
+          {consoleStatus === "local" ? "Frontend Preview" : "Offline"}
         </div>
       </div>
 
@@ -121,7 +119,7 @@ function MigrationConsole() {
 
           <div className="console-welcome">
             <span className="console-prompt">$</span>
-            <span>Backend connection: Waiting for API configuration.</span>
+            <span>Backend integration is intentionally deferred until Week 4 frontend completion.</span>
           </div>
 
           {filteredLogs.length === 0 ? (
@@ -135,7 +133,7 @@ function MigrationConsole() {
 
               <span className="console-empty-status">
                 <span className="console-status-dot"></span>
-                Waiting for backend integration
+                Frontend preview · No database execution
               </span>
             </div>
           ) : (
@@ -161,7 +159,7 @@ function MigrationConsole() {
         <div className="console-footer">
           <span>
             <span className="console-footer-dot"></span>
-            Backend integration pending
+            Frontend activity preview
           </span>
 
           <span>UTF-8 · SQL Console</span>
