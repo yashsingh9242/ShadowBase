@@ -21,7 +21,7 @@ const initialConnectionStatus = {
 function App() {
   const [activePage, setActivePage] = useState("Dashboard");
 
-  const [connectionStatus, setConnectionStatus] = useState(
+  const [connectionStatus] = useState(
     initialConnectionStatus
   );
 
