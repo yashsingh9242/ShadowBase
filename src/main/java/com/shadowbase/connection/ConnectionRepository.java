@@ -10,4 +10,5 @@ public interface ConnectionRepository
         extends JpaRepository<DatabaseConnection, UUID> {
 
     boolean existsByName(String name);
+    //boolean deleteMapping()
 }

@@ -1,7 +1,10 @@
+
 package com.shadowbase.connection;
 
 import java.util.List;
 import java.util.UUID;
+
+import jakarta.validation.Valid;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -17,8 +20,6 @@ import com.shadowbase.connection.dto.ConnectionRequest;
 import com.shadowbase.connection.dto.ConnectionResponse;
 import com.shadowbase.connection.dto.ConnectionTestResponse;
 import com.shadowbase.connection.service.ConnectionService;
-
-import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/connections")
@@ -44,7 +45,6 @@ public class ConnectionController {
 
     @GetMapping
     public ResponseEntity<List<ConnectionResponse>> getAllConnections() {
-
         return ResponseEntity.ok(
                 connectionService.getAllConnections()
         );
