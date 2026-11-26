@@ -120,8 +120,8 @@ function SQLEditor({ onQueryExecuted, selectedQuery }) {
 
     try {
       const exportPayload = savedQueries.map((item) =>
-        `-- ${item.name}\\n-- Saved: ${item.date || "Unknown date"}\\n${item.query}`
-      ).join("\\n\\n");
+        `-- ${item.name}\n-- Saved: ${item.date || "Unknown date"}\n${item.query}`
+      ).join("\n\n");
 
       const blob = new Blob([exportPayload], {
         type: "text/sql;charset=utf-8",
