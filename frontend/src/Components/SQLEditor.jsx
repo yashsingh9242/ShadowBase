@@ -15,7 +15,7 @@ const SQL_KEYWORDS = [
   "SET", "VALUES", "INTO", "TABLE", "INDEX",
 ];
 
-function SQLEditor({ onQueryExecuted, selectedQuery }) {
+function SQLEditor({ onQueryExecuted, selectedQuery, editorFontSize = 14 }) {
   const [query, setQuery] = useState("SELECT * FROM students;");
   const [result, setResult] = useState("");
   const [error, setError] = useState("");
@@ -133,7 +133,7 @@ function SQLEditor({ onQueryExecuted, selectedQuery }) {
       document.body.appendChild(downloadLink);
       downloadLink.click();
       document.body.removeChild(downloadLink);
-      URL.revokeObjectURL(downloadUrl);
+      window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
 
       setError("");
       setResult(`${savedQueries.length} saved SQL script(s) exported successfully.`);
@@ -287,7 +287,7 @@ function SQLEditor({ onQueryExecuted, selectedQuery }) {
     if (!queryName || !queryName.trim()) return;
 
     const newSavedQuery = {
-      id: `${Date.now()}`,
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       name: queryName.trim(),
       query: trimmedQuery,
       date: new Date().toLocaleString(),
@@ -356,7 +356,7 @@ function SQLEditor({ onQueryExecuted, selectedQuery }) {
           <div className="editor-icon">⌘</div>
           <div>
             <h2>SQL Editor</h2>
-            <p>Write, edit and validate your SQL queries.</p>
+            <p>Write, save, format, export and validate your SQL scripts.</p>
           </div>
         </div>
 
@@ -374,7 +374,7 @@ function SQLEditor({ onQueryExecuted, selectedQuery }) {
 
         <div className="editor-toolbar-actions">
           <span className="editor-mode">
-            PostgreSQL Mode · Ctrl + Enter to Run
+            PostgreSQL Mode · Ctrl + Enter to Validate
           </span>
           <button
             type="button"
@@ -410,7 +410,7 @@ function SQLEditor({ onQueryExecuted, selectedQuery }) {
           }}
           options={{
             minimap: { enabled: false },
-            fontSize: 14,
+            fontSize: Number(editorFontSize) || 14,
             automaticLayout: true,
             wordWrap: "on",
             scrollBeyondLastLine: false,
