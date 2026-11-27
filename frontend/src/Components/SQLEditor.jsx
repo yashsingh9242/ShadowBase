@@ -15,7 +15,7 @@ const SQL_KEYWORDS = [
   "SET", "VALUES", "INTO", "TABLE", "INDEX",
 ];
 
-function SQLEditor({ onQueryExecuted, selectedQuery, editorFontSize = 14 }) {
+function SQLEditor({ onQueryExecuted, selectedQuery, editorFontSize = 14, editorAutoSave = true }) {
   const [query, setQuery] = useState("SELECT * FROM students;");
   const [result, setResult] = useState("");
   const [error, setError] = useState("");
@@ -48,12 +48,13 @@ function SQLEditor({ onQueryExecuted, selectedQuery, editorFontSize = 14 }) {
   };
 
   useEffect(() => {
+    if (!editorAutoSave) return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(savedQueries));
     } catch (storageError) {
       console.error("Unable to save queries:", storageError);
     }
-  }, [savedQueries]);
+  }, [savedQueries, editorAutoSave]);
 
   useEffect(() => {
     if (selectedQuery) {
