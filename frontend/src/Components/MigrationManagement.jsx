@@ -1,6 +1,13 @@
-
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import MigrationConsole from "./MigrationConsole";
+import {
+  ArrowUpRightIcon,
+  CloseIcon,
+  FileSqlIcon,
+  GitBranchIcon,
+  PlusIcon,
+  SearchIcon,
+} from "./Icons";
 import "./MigrationManagement.css";
 
 function MigrationManagement({ consoleLogs = [] }) {
@@ -37,6 +44,19 @@ function MigrationManagement({ consoleLogs = [] }) {
       console.error("Error saving migrations:", error);
     }
   }, [migrations]);
+
+  useEffect(() => {
+    if (!selectedMigration) return;
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setSelectedMigration(null);
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [selectedMigration]);
 
   const totalMigrations = migrations.length;
 
@@ -88,8 +108,7 @@ function MigrationManagement({ consoleLogs = [] }) {
       migration.description.toLowerCase().includes(search);
 
     const matchesStatus =
-      statusFilter === "All" ||
-      migration.status === statusFilter;
+      statusFilter === "All" || migration.status === statusFilter;
 
     return matchesSearch && matchesStatus;
   });
@@ -105,126 +124,111 @@ function MigrationManagement({ consoleLogs = [] }) {
   };
 
   return (
-    <div className="migration-management">
+    <section className="migration-management">
       <div className="migration-top-header">
-        <div>
-          <span className="migration-eyebrow">
-            DATABASE OPERATIONS
+        <div className="migration-title-group">
+          <span className="migration-heading-icon">
+            <GitBranchIcon size={16} />
           </span>
-          <h2>Migration Overview</h2>
-          <p>
-            Monitor, organize and manage your database schema changes.
-          </p>
+          <div>
+            <h2>Migration Management</h2>
+            <p>
+              Organize schema migration drafts, inspect SQL scripts, and monitor console output.
+            </p>
+          </div>
         </div>
 
-        <div className="migration-live-status">
-          <span className="migration-live-dot"></span>
-          Local Workspace
+        <div className="migration-header-actions">
+          <div className="migration-live-status">
+            <span className="migration-live-dot" />
+            Local Workspace
+          </div>
+
+          <button
+            className="create-migration-btn"
+            type="button"
+            onClick={() => {
+              setShowForm((open) => !open);
+              setFormError("");
+            }}
+          >
+            {showForm ? (
+              <>
+                <CloseIcon size={14} />
+                Close Form
+              </>
+            ) : (
+              <>
+                <PlusIcon size={14} />
+                Create Migration
+              </>
+            )}
+          </button>
         </div>
       </div>
 
+      {/* KPI Strip */}
       <div className="migration-cards">
         <div className="migration-card total-migrations">
-          <div className="migration-stat-top">
-            <span className="migration-stat-icon">▦</span>
-            <span className="migration-stat-label">ALL RECORDS</span>
-          </div>
-          <h3>Total Migrations</h3>
-          <h2>{totalMigrations}</h2>
-          <p>All migration records</p>
+          <span>Total Migrations</span>
+          <strong>{totalMigrations}</strong>
         </div>
 
         <div className="migration-card successful-migrations">
-          <div className="migration-stat-top">
-            <span className="migration-stat-icon">✓</span>
-            <span className="migration-stat-label">SUCCESS RATE</span>
-          </div>
-          <h3>Successful</h3>
-          <h2>{successfulMigrations}</h2>
-          <p>Completed migrations</p>
+          <span>Completed</span>
+          <strong>{successfulMigrations}</strong>
         </div>
 
         <div className="migration-card failed-migrations">
-          <div className="migration-stat-top">
-            <span className="migration-stat-icon">!</span>
-            <span className="migration-stat-label">ATTENTION</span>
-          </div>
-          <h3>Failed</h3>
-          <h2>{failedMigrations}</h2>
-          <p>Failed migration records</p>
+          <span>Failed</span>
+          <strong>{failedMigrations}</strong>
         </div>
 
         <div className="migration-card pending-migrations">
-          <div className="migration-stat-top">
-            <span className="migration-stat-icon">◷</span>
-            <span className="migration-stat-label">IN QUEUE</span>
-          </div>
-          <h3>Pending</h3>
-          <h2>{pendingMigrations}</h2>
-          <p>Waiting for execution</p>
+          <span>Draft / Pending</span>
+          <strong>{pendingMigrations}</strong>
         </div>
       </div>
 
-      <div className="migration-heading">
-        <div>
-          <span className="migration-eyebrow">ACTIVITY CENTER</span>
-          <h2>Migration History</h2>
-          <p>View and manage all your migration records.</p>
-        </div>
-
-        <button
-          className="create-migration-btn"
-          type="button"
-          onClick={() => {
-            setShowForm(!showForm);
-            setFormError("");
-          }}
-        >
-          {showForm ? "✕ Close Form" : "+ Create Migration"}
-        </button>
-      </div>
-
+      {/* Create Migration Form */}
       {showForm && (
         <form className="migration-form" onSubmit={createMigration}>
           <div className="migration-form-heading">
             <div>
-              <span className="migration-eyebrow">
-                NEW DATABASE CHANGE
-              </span>
-              <h3>Create New Migration</h3>
+              <h3>New Migration Draft</h3>
+              <p>Draft a schema change script to track locally.</p>
             </div>
-            <span className="form-icon">✦</span>
           </div>
 
-          <label htmlFor="migration-name">Migration Name</label>
-          <input
-            id="migration-name"
-            type="text"
-            placeholder="e.g. Add Users Table"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
+          <div className="migration-form-field">
+            <label htmlFor="migration-name">Migration Name</label>
+            <input
+              id="migration-name"
+              type="text"
+              placeholder="e.g. Add users email index"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </div>
 
-          <label htmlFor="migration-sql">SQL Script</label>
-          <textarea
-            id="migration-sql"
-            placeholder="Write your SQL migration script here..."
-            value={sql}
-            onChange={(e) => setSql(e.target.value)}
-            rows={6}
-          />
+          <div className="migration-form-field">
+            <label htmlFor="migration-sql">SQL Script</label>
+            <textarea
+              id="migration-sql"
+              placeholder="CREATE INDEX CONCURRENTLY idx_users_email ON users (email);"
+              value={sql}
+              onChange={(e) => setSql(e.target.value)}
+              rows={5}
+            />
+          </div>
 
           {formError && (
-            <div className="migration-form-error">
+            <div className="migration-form-error" role="alert">
               {formError}
             </div>
           )}
 
           <div className="migration-form-buttons">
-            <button type="submit" className="save-migration-btn">
-              Save Migration
-            </button>
-
             <button
               type="button"
               className="cancel-migration-btn"
@@ -232,13 +236,17 @@ function MigrationManagement({ consoleLogs = [] }) {
             >
               Cancel
             </button>
+            <button type="submit" className="save-migration-btn">
+              Save Migration
+            </button>
           </div>
         </form>
       )}
 
+      {/* Search & Filter Toolbar */}
       <div className="migration-toolbar">
         <div className="migration-search">
-          <span>⌕</span>
+          <SearchIcon size={14} />
           <input
             type="text"
             placeholder="Search by migration ID or name..."
@@ -249,48 +257,43 @@ function MigrationManagement({ consoleLogs = [] }) {
           {searchTerm && (
             <button
               type="button"
+              className="search-clear-btn"
               aria-label="Clear search"
               onClick={() => setSearchTerm("")}
             >
-              ×
+              <CloseIcon size={13} />
             </button>
           )}
         </div>
 
-        <select
-          className="migration-filter"
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          aria-label="Filter migrations by status"
-        >
-          <option value="All">All Status</option>
-          <option value="Completed">Completed</option>
-          <option value="Draft">Draft</option>
-          <option value="Pending">Pending</option>
-          <option value="Failed">Failed</option>
-        </select>
-      </div>
+        <div className="migration-toolbar-right">
+          <span className="migration-record-count">
+            {filteredMigrations.length} of {totalMigrations}
+          </span>
 
-      <div className="migration-table-info">
-        <div>
-          <h3>All Migrations</h3>
-          <p>
-            Showing {filteredMigrations.length} of {totalMigrations} records
-          </p>
+          <select
+            className="migration-filter"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            aria-label="Filter migrations by status"
+          >
+            <option value="All">All Status</option>
+            <option value="Completed">Completed</option>
+            <option value="Draft">Draft</option>
+            <option value="Pending">Pending</option>
+            <option value="Failed">Failed</option>
+          </select>
         </div>
-
-        <span className="migration-record-count">
-          {filteredMigrations.length} RECORDS
-        </span>
       </div>
 
+      {/* Migrations Table */}
       <div className="migration-table">
         <table>
           <thead>
             <tr>
               <th>Migration ID</th>
-              <th>Migration Name</th>
-              <th>Date Created</th>
+              <th>Name</th>
+              <th>Created</th>
               <th>Status</th>
               <th>Action</th>
             </tr>
@@ -301,19 +304,17 @@ function MigrationManagement({ consoleLogs = [] }) {
               filteredMigrations.map((migration) => (
                 <tr key={migration.id}>
                   <td>
-                    <span className="migration-id">
-                      {migration.id}
-                    </span>
+                    <span className="migration-id">{migration.id}</span>
                   </td>
 
                   <td>
                     <div className="migration-name-cell">
-                      <span className="migration-row-icon">▤</span>
+                      <FileSqlIcon size={14} />
                       <span>{migration.description}</span>
                     </div>
                   </td>
 
-                  <td>{migration.date}</td>
+                  <td className="migration-date-cell">{migration.date}</td>
 
                   <td>
                     <span
@@ -321,7 +322,7 @@ function MigrationManagement({ consoleLogs = [] }) {
                         migration.status
                       )}`}
                     >
-                      <span className="status-indicator"></span>
+                      <span className="status-indicator" />
                       {migration.status}
                     </span>
                   </td>
@@ -332,7 +333,8 @@ function MigrationManagement({ consoleLogs = [] }) {
                       className="view-migration-btn"
                       onClick={() => setSelectedMigration(migration)}
                     >
-                      View Details <span>↗</span>
+                      Details
+                      <ArrowUpRightIcon size={12} />
                     </button>
                   </td>
                 </tr>
@@ -340,9 +342,12 @@ function MigrationManagement({ consoleLogs = [] }) {
             ) : (
               <tr>
                 <td colSpan="5" className="migration-empty">
-                  <span className="empty-icon">⌕</span>
                   <strong>No migrations found</strong>
-                  <p>Try changing your search or status filter.</p>
+                  <p>
+                    {totalMigrations === 0
+                      ? "Create your first migration draft to track schema changes."
+                      : "Try adjusting your search or status filter."}
+                  </p>
                 </td>
               </tr>
             )}
@@ -350,6 +355,7 @@ function MigrationManagement({ consoleLogs = [] }) {
         </table>
       </div>
 
+      {/* Migration Details Modal */}
       {selectedMigration && (
         <div
           className="migration-modal-overlay"
@@ -367,11 +373,9 @@ function MigrationManagement({ consoleLogs = [] }) {
           >
             <div className="migration-modal-header">
               <div>
-                <span className="migration-eyebrow">
-                  MIGRATION DETAILS
-                </span>
+                <span className="modal-eyebrow">Migration Record</span>
                 <h2 id="migration-modal-title">
-                  Migration Information
+                  {selectedMigration.description}
                 </h2>
               </div>
 
@@ -381,14 +385,14 @@ function MigrationManagement({ consoleLogs = [] }) {
                 aria-label="Close details"
                 onClick={() => setSelectedMigration(null)}
               >
-                ×
+                <CloseIcon size={16} />
               </button>
             </div>
 
             <div className="migration-detail-grid">
               <div className="migration-detail-item">
                 <span>Migration ID</span>
-                <strong>{selectedMigration.id}</strong>
+                <strong className="mono">{selectedMigration.id}</strong>
               </div>
 
               <div className="migration-detail-item">
@@ -396,50 +400,49 @@ function MigrationManagement({ consoleLogs = [] }) {
                 <strong>{selectedMigration.date}</strong>
               </div>
 
-              <div className="migration-detail-item full-detail">
-                <span>Migration Name</span>
-                <strong>{selectedMigration.description}</strong>
-              </div>
-
-              <div className="migration-detail-item full-detail">
+              <div className="migration-detail-item">
                 <span>Status</span>
-                <strong>
+                <div>
                   <span
                     className={`migration-status ${getStatusClass(
                       selectedMigration.status
                     )}`}
                   >
-                    <span className="status-indicator"></span>
+                    <span className="status-indicator" />
                     {selectedMigration.status}
                   </span>
-                </strong>
+                </div>
               </div>
             </div>
 
             <div className="migration-sql-section">
               <div className="migration-sql-heading">
-                <h3>SQL Script</h3>
-                <span>SQL</span>
+                <span>SQL Script</span>
+                <span className="sql-lang-tag">PostgreSQL</span>
               </div>
 
               <pre>
-                {selectedMigration.sql || "No SQL script available."}
+                <code>
+                  {selectedMigration.sql || "No SQL script available."}
+                </code>
               </pre>
             </div>
 
-            <button
-              type="button"
-              className="modal-done-btn"
-              onClick={() => setSelectedMigration(null)}
-            >
-              Close Details
-            </button>
+            <div className="migration-modal-footer">
+              <button
+                type="button"
+                className="modal-done-btn"
+                onClick={() => setSelectedMigration(null)}
+              >
+                Close
+              </button>
+            </div>
           </div>
         </div>
       )}
 
       <MigrationConsole logs={consoleLogs} />
-    </div>
+    </section>
   );
 }
 

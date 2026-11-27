@@ -1,8 +1,14 @@
-
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import SQLEditor from "./SQLEditor";
 import MigrationManagement from "./MigrationManagement";
 import QueryHistory from "./QueryHistory";
+import {
+  AlertIcon,
+  ArrowUpRightIcon,
+  CheckIcon,
+  GitBranchIcon,
+  TerminalIcon,
+} from "./Icons";
 import "./Dashboard.css";
 
 function Dashboard({
@@ -10,6 +16,7 @@ function Dashboard({
   connectionStatus = {},
   editorFontSize = 14,
   editorAutoSave = true,
+  darkMode = true,
 }) {
   const [queryHistory, setQueryHistory] = useState(() => {
     try {
@@ -23,6 +30,7 @@ function Dashboard({
 
   const [selectedQuery, setSelectedQuery] = useState(null);
   const [consoleLogs, setConsoleLogs] = useState([]);
+  const reuseVersionRef = useRef(0);
 
   const backendStatus = connectionStatus.backend?.status || "pending";
   const databaseStatus = connectionStatus.database?.status || "pending";
@@ -58,24 +66,28 @@ function Dashboard({
       ...previousHistory,
     ]);
 
-    setConsoleLogs((previousLogs) => [
-      {
-        id: newHistoryItem.id,
-        time: new Date().toLocaleTimeString(),
-        type: status === "error" ? "error" : "info",
-        message: status === "error"
-          ? message || "SQL validation failed."
-          : "SQL validation passed. Database execution is not enabled yet.",
-        query,
-      },
-      ...previousLogs,
-    ].slice(0, 200));
+    setConsoleLogs((previousLogs) =>
+      [
+        {
+          id: newHistoryItem.id,
+          time: new Date().toLocaleTimeString(),
+          type: status === "error" ? "error" : "info",
+          message:
+            status === "error"
+              ? message || "SQL validation failed."
+              : "SQL validation passed. Database execution is not enabled yet.",
+          query,
+        },
+        ...previousLogs,
+      ].slice(0, 200)
+    );
   };
 
   const handleReuseQuery = (query) => {
+    reuseVersionRef.current += 1;
     setSelectedQuery({
       query,
-      version: Date.now(),
+      version: reuseVersionRef.current,
     });
 
     document.getElementById("sql-editor-section")?.scrollIntoView({
@@ -134,111 +146,101 @@ function Dashboard({
         behavior: "smooth",
         block: "start",
       });
-    }, 100);
+    }, 80);
 
     return () => clearTimeout(timer);
   }, [activePage]);
 
   return (
-    <main className="dashboard">
-      {/* Dashboard Header */}
-      <section className="dashboard-header">
+    <div className="dashboard">
+      {/* Page Header */}
+      <header className="dashboard-header">
         <div>
           <div className="dashboard-breadcrumb">
-            WORKSPACE <span>/</span> OVERVIEW
+            <span>Workspace</span>
+            <span className="breadcrumb-sep">/</span>
+            <span>Overview</span>
           </div>
 
-          <h1>
-            Welcome to <span>ShadowBase</span>
-          </h1>
-
+          <h1>ShadowBase Workbench</h1>
           <p>
-            Manage SQL scripts, review validation activity and organize migration drafts.
+            Validate PostgreSQL queries, track validation logs, and organize schema migration drafts.
           </p>
         </div>
 
         <div className="dashboard-connection-status">
           <div className={`dashboard-status-item status-${backendStatus}`}>
-            <span className="dashboard-status-dot"></span>
-            <span>Backend</span>
+            <span className="dashboard-status-dot" />
+            <span className="status-label">Backend</span>
             <strong>{getStatusLabel(backendStatus)}</strong>
           </div>
 
           <div className={`dashboard-status-item status-${databaseStatus}`}>
-            <span className="dashboard-status-dot"></span>
-            <span>Database</span>
+            <span className="dashboard-status-dot" />
+            <span className="status-label">Database</span>
             <strong>{getStatusLabel(databaseStatus)}</strong>
           </div>
         </div>
-      </section>
+      </header>
 
-      {/* Dashboard Statistics */}
-      <section className="dashboard-stats">
-        <div className="stat-card queries-card">
+      {/* KPI Metrics Row */}
+      <section className="dashboard-stats" aria-label="Workspace summary">
+        <div className="stat-card">
           <div className="stat-top">
-            <div className="stat-icon blue-icon">⌘</div>
-            <span className="stat-label">QUERY ACTIVITY</span>
+            <span className="stat-label">Total Queries</span>
+            <span className="stat-icon-muted">
+              <TerminalIcon size={15} />
+            </span>
           </div>
-
-          <h2>{totalQueries}</h2>
-          <h3>Total Queries</h3>
-          <p>Queries validated in this workspace</p>
-          <div className="stat-decoration blue-decoration"></div>
+          <div className="stat-value">{totalQueries}</div>
+          <p className="stat-caption">Queries validated in this workspace</p>
         </div>
 
-        <div className="stat-card errors-card">
+        <div className="stat-card">
           <div className="stat-top">
-            <div className="stat-icon purple-icon">%</div>
-            <span className="stat-label">PERFORMANCE</span>
+            <span className="stat-label">Validation Error Rate</span>
+            <span className={`stat-pill ${failedQueries > 0 ? "pill-danger" : "pill-neutral"}`}>
+              {failedQueries} failed
+            </span>
           </div>
-
-          <h2>{errorRate}%</h2>
-          <h3>Error Rate</h3>
-          <p>Percentage of failed validations</p>
-          <div className="stat-decoration purple-decoration"></div>
+          <div className="stat-value">{errorRate}%</div>
+          <p className="stat-caption">Percentage of failed SQL validations</p>
         </div>
 
-        <div className="stat-card migration-card">
+        <div className="stat-card">
           <div className="stat-top">
-            <div className="stat-icon cyan-icon">⇄</div>
-            <span className="stat-label">DATABASE STATUS</span>
+            <span className="stat-label">Execution Target</span>
+            <span className="stat-icon-muted">
+              <GitBranchIcon size={15} />
+            </span>
           </div>
-
-          <h2>Local</h2>
-          <h3>Migration Workspace</h3>
-          <p>Backend integration is planned after frontend finalization</p>
-          <div className="stat-decoration cyan-decoration"></div>
+          <div className="stat-value">Local</div>
+          <p className="stat-caption">Backend integration follows frontend finalization</p>
         </div>
       </section>
 
-      {/* Improved Recent Errors */}
-      <section className="dashboard-error-section">
-        <div className="dashboard-error-heading">
-          <div className="dashboard-error-title">
-            <div className={`dashboard-error-icon ${failedQueries === 0 ? "error-icon-clear" : ""}`}>
-              {failedQueries > 0 ? "!" : "✓"}
-            </div>
-
+      {/* Validation Monitor (Recent Errors) */}
+      <section className="panel-card dashboard-error-section">
+        <div className="panel-header">
+          <div className="panel-title-group">
+            <span className={`status-badge-icon ${failedQueries === 0 ? "is-clear" : "is-error"}`}>
+              {failedQueries > 0 ? <AlertIcon size={15} /> : <CheckIcon size={15} />}
+            </span>
             <div>
-              <span className="section-eyebrow">
-                VALIDATION MONITOR
-              </span>
-              <h2>Recent Errors</h2>
+              <h2>Validation Monitor</h2>
               <p>
-                Review frontend SQL validation failures. Database execution errors will be included after backend integration.
+                Frontend SQL validation failures. Database execution errors will appear once backend integration is connected.
               </p>
             </div>
           </div>
 
           <div className="dashboard-error-summary">
-            <span className="dashboard-error-count">
-              <span className="error-count-dot"></span>
-              {failedQueries} {failedQueries === 1 ? "ERROR" : "ERRORS"}
+            <span className={`count-chip ${failedQueries > 0 ? "is-error" : "is-clear"}`}>
+              <span className="chip-dot" />
+              {failedQueries} {failedQueries === 1 ? "Error" : "Errors"}
             </span>
             {failedQueries > 0 && (
-              <span className="dashboard-error-latest">
-                Latest 3 shown
-              </span>
+              <span className="dashboard-error-latest">Latest 3 shown</span>
             )}
           </div>
         </div>
@@ -247,48 +249,37 @@ function Dashboard({
           <div className="dashboard-error-list">
             {recentErrors.map((item, index) => (
               <article className="dashboard-error-item" key={item.id}>
-                <div className="dashboard-error-card-header">
-                  <div className="dashboard-error-card-label">
-                    <span className="dashboard-error-number">
-                      {String(index + 1).padStart(2, "0")}
+                <div className="error-item-top">
+                  <div className="error-item-meta">
+                    <span className="error-index">
+                      #{String(index + 1).padStart(2, "0")}
                     </span>
-
-                    <div>
-                      <span className="dashboard-error-label">
-                        <span className="error-mini-dot"></span>
-                        SQL VALIDATION FAILED
-                      </span>
-                      <span className="dashboard-error-type">
-                        Frontend validation
-                      </span>
-                    </div>
+                    <span className="error-tag">SQL Validation Failed</span>
+                    <span className="error-source">Frontend check</span>
                   </div>
-
-                  <span className="dashboard-error-date">
-                    <span className="error-date-icon">◷</span>
+                  <time className="error-timestamp">
                     {item.date || "Date unavailable"}
-                  </span>
+                  </time>
                 </div>
 
-                <div className="dashboard-error-message-box">
-                  <div className="dashboard-error-message-heading">
-                    <span className="error-message-symbol">!</span>
-                    <span>Error message</span>
+                <p className="error-message-text">
+                  {item.errorMessage ||
+                    "Validation failed. No additional details were recorded."}
+                </p>
+
+                <div className="error-code-block">
+                  <div className="error-code-bar">
+                    <span>query.sql</span>
+                    <button
+                      type="button"
+                      className="error-reopen-btn"
+                      onClick={() => handleReuseQuery(item.query || "")}
+                      disabled={!item.query}
+                    >
+                      Open in Editor
+                      <ArrowUpRightIcon size={13} />
+                    </button>
                   </div>
-
-                  <p className="dashboard-error-message">
-                    {item.errorMessage ||
-                      "Validation failed. No additional details were recorded."}
-                  </p>
-                </div>
-
-                <div className="dashboard-error-query">
-                  <div className="dashboard-error-query-heading">
-                    <span className="query-preview-dot"></span>
-                    <span>SQL QUERY PREVIEW</span>
-                    <span className="query-file-name">query.sql</span>
-                  </div>
-
                   <pre>
                     <code>
                       {item.query
@@ -299,131 +290,56 @@ function Dashboard({
                     </code>
                   </pre>
                 </div>
-
-                <div className="dashboard-error-card-footer">
-                  <span className="dashboard-error-footer-note">
-                    Review this query in the SQL workspace
-                  </span>
-
-                  <button
-                    type="button"
-                    className="dashboard-error-retry"
-                    onClick={() => handleReuseQuery(item.query || "")}
-                    disabled={!item.query}
-                  >
-                    Open in SQL Editor
-                    <span>↗</span>
-                  </button>
-                </div>
               </article>
             ))}
           </div>
         ) : (
           <div className="dashboard-error-empty">
-            <div className="dashboard-empty-icon">✓</div>
-            <div>
-              <strong>All Clear!</strong>
+            <div className="empty-status-icon">
+              <CheckIcon size={16} />
+            </div>
+            <div className="empty-status-copy">
+              <strong>No validation errors recorded</strong>
               <p>
-                No failed query validations found. Any future validation
-                errors will appear here.
+                All recent SQL checks passed. Any syntax or completeness failures will surface here.
               </p>
             </div>
-            <span className="dashboard-empty-status">SYSTEM CLEAR</span>
+            <span className="empty-status-tag">All Clear</span>
           </div>
         )}
 
-        <div className="dashboard-error-bottom">
-          <span>
-            <span className="dashboard-error-bottom-dot"></span>
-            Frontend validation history · Stored in this browser
-          </span>
+        <div className="panel-footer-bar">
+          <span>Stored locally in browser storage</span>
           <span>{failedQueries} total failed validations</span>
         </div>
       </section>
 
-      {/* Workspace Banner */}
-      <section className="workspace-banner">
-        <div className="workspace-banner-icon">✦</div>
-
-        <div>
-          <h3>Your Database Workspace</h3>
-          <p>
-            Write SQL queries, validate statements and manage schema migrations
-            from one place.
-          </p>
-        </div>
-
-        <div className="workspace-tag">DEVELOPMENT</div>
-      </section>
-
       {/* SQL Workspace */}
       <section className="dashboard-section" id="sql-editor-section">
-        <div className="section-heading">
-          <div>
-            <span className="section-eyebrow">DEVELOPMENT TOOL</span>
-            <h2>SQL Workspace</h2>
-            <p>Write and validate your SQL queries.</p>
-          </div>
-
-          <span className="section-badge">SQL EDITOR</span>
-        </div>
-
-        <div className="dashboard-component">
-          <SQLEditor
-            onQueryExecuted={handleQueryExecuted}
-            selectedQuery={selectedQuery}
-            editorFontSize={editorFontSize}
-            editorAutoSave={editorAutoSave}
-          />
-        </div>
+        <SQLEditor
+          onQueryExecuted={handleQueryExecuted}
+          selectedQuery={selectedQuery}
+          editorFontSize={editorFontSize}
+          editorAutoSave={editorAutoSave}
+          darkMode={darkMode}
+        />
       </section>
 
       {/* Query History */}
       <section className="dashboard-section" id="query-logs-section">
-        <div className="section-heading">
-          <div>
-            <span className="section-eyebrow">WORKSPACE ACTIVITY</span>
-            <h2>Query History</h2>
-            <p>Review and reuse your previous SQL queries.</p>
-          </div>
-
-          <span className="section-badge">QUERY HISTORY</span>
-        </div>
-
-        <div className="dashboard-component">
-          <QueryHistory
-            history={queryHistory}
-            onReuse={handleReuseQuery}
-            onClear={handleClearHistory}
-            onDelete={handleDeleteQuery}
-          />
-        </div>
+        <QueryHistory
+          history={queryHistory}
+          onReuse={handleReuseQuery}
+          onClear={handleClearHistory}
+          onDelete={handleDeleteQuery}
+        />
       </section>
 
-      {/* Migration Management */}
-      <section
-        className="dashboard-section migration-dashboard-section"
-        id="migration-history-section"
-      >
-        <div className="section-heading">
-          <div>
-            <span className="section-eyebrow">DATABASE CONTROL</span>
-            <h2>Migration Management</h2>
-            <p>Track and manage your database schema migrations.</p>
-          </div>
-
-          <span className="section-badge migration-badge">
-            MIGRATIONS
-          </span>
-        </div>
-
-        <div className="dashboard-component">
-          <MigrationManagement
-            consoleLogs={consoleLogs}
-          />
-        </div>
+      {/* Migration Management & Console */}
+      <section className="dashboard-section" id="migration-history-section">
+        <MigrationManagement consoleLogs={consoleLogs} />
       </section>
-    </main>
+    </div>
   );
 }
 

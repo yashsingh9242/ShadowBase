@@ -1,5 +1,11 @@
-
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import {
+  ArrowUpRightIcon,
+  DownloadIcon,
+  HistoryIcon,
+  SearchIcon,
+  TrashIcon,
+} from "./Icons";
 import "./QueryHistory.css";
 
 function QueryHistory({ history = [], onReuse, onClear, onDelete }) {
@@ -10,12 +16,6 @@ function QueryHistory({ history = [], onReuse, onClear, onDelete }) {
 
   const queriesPerPage = 5;
 
-  // Reset page when filters change
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [searchTerm, statusFilter, sortOrder]);
-
-  // Search and filter
   const filteredHistory = history.filter((item) => {
     const matchesSearch = item.query
       ?.toLowerCase()
@@ -28,7 +28,6 @@ function QueryHistory({ history = [], onReuse, onClear, onDelete }) {
     return matchesSearch && matchesStatus;
   });
 
-  // Sorting
   const sortedHistory = [...filteredHistory].sort((a, b) => {
     if (sortOrder === "newest") {
       return new Date(b.date).getTime() - new Date(a.date).getTime();
@@ -49,28 +48,14 @@ function QueryHistory({ history = [], onReuse, onClear, onDelete }) {
     return 0;
   });
 
-  // Pagination
-  const totalPages = Math.ceil(
-    sortedHistory.length / queriesPerPage
-  );
-
-  const startIndex = (currentPage - 1) * queriesPerPage;
-
+  const totalPages = Math.ceil(sortedHistory.length / queriesPerPage);
+  const safeCurrentPage = Math.min(currentPage, Math.max(totalPages, 1));
+  const startIndex = (safeCurrentPage - 1) * queriesPerPage;
   const currentQueries = sortedHistory.slice(
     startIndex,
     startIndex + queriesPerPage
   );
 
-  // Correct page after deletion or filtering
-  useEffect(() => {
-    const lastPage = Math.max(totalPages, 1);
-
-    if (currentPage > lastPage) {
-      setCurrentPage(lastPage);
-    }
-  }, [currentPage, totalPages]);
-
-  // Export CSV
   const handleExportCSV = () => {
     if (sortedHistory.length === 0) {
       alert("No query history available to export.");
@@ -78,7 +63,6 @@ function QueryHistory({ history = [], onReuse, onClear, onDelete }) {
     }
 
     const headers = ["Query", "Status", "Date"];
-
     const rows = sortedHistory.map((item) => [
       item.query,
       item.status,
@@ -88,10 +72,7 @@ function QueryHistory({ history = [], onReuse, onClear, onDelete }) {
     const csvContent = [headers, ...rows]
       .map((row) =>
         row
-          .map(
-            (value) =>
-              `"${String(value ?? "").replace(/"/g, '""')}"`
-          )
+          .map((value) => `"${String(value ?? "").replace(/"/g, '""')}"`)
           .join(",")
       )
       .join("\n");
@@ -113,7 +94,6 @@ function QueryHistory({ history = [], onReuse, onClear, onDelete }) {
     URL.revokeObjectURL(url);
   };
 
-  // Clear all history with confirmation
   const handleClearHistory = () => {
     if (history.length === 0) {
       alert("No query history to clear.");
@@ -130,12 +110,10 @@ function QueryHistory({ history = [], onReuse, onClear, onDelete }) {
     setCurrentPage(1);
   };
 
-  // Delete individual query
   const handleDeleteQuery = (queryId) => {
     onDelete?.(queryId);
   };
 
-  // Statistics
   const totalQueries = history.length;
 
   const successfulQueries = history.filter(
@@ -148,32 +126,41 @@ function QueryHistory({ history = [], onReuse, onClear, onDelete }) {
 
   return (
     <section className="query-history-section">
-
       {/* Header */}
       <div className="history-header">
-        <div>
-          <h2>Query History</h2>
-          <p>View, search and manage your previous SQL queries.</p>
+        <div className="history-title-group">
+          <span className="history-heading-icon">
+            <HistoryIcon size={16} />
+          </span>
+          <div>
+            <h2>Query History</h2>
+            <p>Search, filter, reuse, and export previous SQL validations.</p>
+          </div>
         </div>
 
         <div className="history-header-actions">
           <button
+            type="button"
             className="export-history-btn"
             onClick={handleExportCSV}
           >
+            <DownloadIcon size={14} />
             Export CSV
           </button>
 
           <button
+            type="button"
             className="clear-history-btn"
             onClick={handleClearHistory}
+            disabled={history.length === 0}
           >
+            <TrashIcon size={14} />
             Clear History
           </button>
         </div>
       </div>
 
-      {/* Statistics */}
+      {/* Inline Summary Strip */}
       <div className="history-stats">
         <div className="history-stat-card">
           <span>Total Queries</span>
@@ -182,55 +169,71 @@ function QueryHistory({ history = [], onReuse, onClear, onDelete }) {
 
         <div className="history-stat-card">
           <span>Successful</span>
-          <h3>{successfulQueries}</h3>
+          <h3 className="text-success">{successfulQueries}</h3>
         </div>
 
         <div className="history-stat-card">
           <span>Failed</span>
-          <h3>{failedQueries}</h3>
+          <h3 className="text-danger">{failedQueries}</h3>
         </div>
       </div>
 
-      {/* Search and Filters */}
+      {/* Search & Filter Toolbar */}
       <div className="history-filters">
-        <input
-          type="text"
-          className="history-search-input"
-          placeholder="Search SQL queries..."
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-        />
+        <div className="history-search-box">
+          <SearchIcon size={14} />
+          <input
+            type="text"
+            className="history-search-input"
+            placeholder="Filter by SQL statement..."
+            value={searchTerm}
+            onChange={(e) => {
+              setSearchTerm(e.target.value);
+              setCurrentPage(1);
+            }}
+          />
+        </div>
 
-        <select
-          className="history-filter-select"
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-        >
-          <option value="all">All Status</option>
-          <option value="success">Success</option>
-          <option value="error">Error</option>
-        </select>
+        <div className="history-selects">
+          <select
+            className="history-filter-select"
+            value={statusFilter}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setCurrentPage(1);
+            }}
+            aria-label="Filter by status"
+          >
+            <option value="all">All Status</option>
+            <option value="success">Success</option>
+            <option value="error">Error</option>
+          </select>
 
-        <select
-          className="history-filter-select"
-          value={sortOrder}
-          onChange={(e) => setSortOrder(e.target.value)}
-        >
-          <option value="newest">Newest First</option>
-          <option value="oldest">Oldest First</option>
-          <option value="success">Successful First</option>
-          <option value="error">Failed First</option>
-        </select>
+          <select
+            className="history-filter-select"
+            value={sortOrder}
+            onChange={(e) => {
+              setSortOrder(e.target.value);
+              setCurrentPage(1);
+            }}
+            aria-label="Sort query history"
+          >
+            <option value="newest">Newest First</option>
+            <option value="oldest">Oldest First</option>
+            <option value="success">Successful First</option>
+            <option value="error">Failed First</option>
+          </select>
+        </div>
       </div>
 
-      {/* Query Table */}
+      {/* Table */}
       <div className="history-table-wrapper">
         <table className="history-table">
           <thead>
             <tr>
               <th>SQL Query</th>
               <th>Status</th>
-              <th>Date</th>
+              <th>Timestamp</th>
               <th>Actions</th>
             </tr>
           </thead>
@@ -251,24 +254,26 @@ function QueryHistory({ history = [], onReuse, onClear, onDelete }) {
                           : "error"
                       }`}
                     >
+                      <span className="history-status-dot" />
                       {item.status}
                     </span>
                   </td>
 
-                  <td className="history-date-cell">
-                    {item.date}
-                  </td>
+                  <td className="history-date-cell">{item.date}</td>
 
                   <td>
                     <div className="history-action-buttons">
                       <button
+                        type="button"
                         className="reuse-query-btn"
                         onClick={() => onReuse?.(item.query)}
                       >
                         Reuse
+                        <ArrowUpRightIcon size={12} />
                       </button>
 
                       <button
+                        type="button"
                         className="delete-query-btn"
                         onClick={() => handleDeleteQuery(item.id)}
                       >
@@ -282,8 +287,8 @@ function QueryHistory({ history = [], onReuse, onClear, onDelete }) {
               <tr>
                 <td colSpan="4" className="history-empty">
                   {history.length === 0
-                    ? "No query history available yet."
-                    : "No matching queries found."}
+                    ? "No query history available yet. Run a query in the SQL Editor above."
+                    : "No matching queries found for the current filters."}
                 </td>
               </tr>
             )}
@@ -291,44 +296,42 @@ function QueryHistory({ history = [], onReuse, onClear, onDelete }) {
         </table>
       </div>
 
-      {/* Pagination */}
-      {totalPages > 1 && (
-        <div className="history-pagination">
-          <button
-            onClick={() =>
-              setCurrentPage((page) => Math.max(page - 1, 1))
-            }
-            disabled={currentPage === 1}
-          >
-            ← Previous
-          </button>
-
-          <span>
-            Page {currentPage} of {totalPages}
-          </span>
-
-          <button
-            onClick={() =>
-              setCurrentPage((page) =>
-                Math.min(page + 1, totalPages)
-              )
-            }
-            disabled={currentPage === totalPages}
-          >
-            Next →
-          </button>
+      {/* Pagination & Footer */}
+      <div className="history-footer-row">
+        <div className="history-footer">
+          Showing {sortedHistory.length > 0 ? startIndex + 1 : 0}–
+          {Math.min(startIndex + queriesPerPage, sortedHistory.length)} of{" "}
+          {sortedHistory.length} queries
         </div>
-      )}
 
-      {/* Footer */}
-      <div className="history-footer">
-        Showing {sortedHistory.length > 0 ? startIndex + 1 : 0}
-        {" - "}
-        {Math.min(startIndex + queriesPerPage, sortedHistory.length)}
-        {" of "}
-        {sortedHistory.length} queries
+        {totalPages > 1 && (
+          <div className="history-pagination">
+            <button
+              type="button"
+              onClick={() =>
+                setCurrentPage((page) => Math.max(page - 1, 1))
+              }
+              disabled={safeCurrentPage === 1}
+            >
+              Previous
+            </button>
+
+            <span>
+              Page {safeCurrentPage} of {totalPages}
+            </span>
+
+            <button
+              type="button"
+              onClick={() =>
+                setCurrentPage((page) => Math.min(page + 1, totalPages))
+              }
+              disabled={safeCurrentPage === totalPages}
+            >
+              Next
+            </button>
+          </div>
+        )}
       </div>
-
     </section>
   );
 }

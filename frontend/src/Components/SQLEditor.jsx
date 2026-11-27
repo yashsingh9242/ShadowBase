@@ -1,7 +1,21 @@
-
-import { useEffect, useState, useRef, useCallback } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Editor from "@monaco-editor/react";
 import { format } from "sql-formatter";
+import {
+  AlertIcon,
+  CheckIcon,
+  CollapseIcon,
+  CopyIcon,
+  DownloadIcon,
+  ExpandIcon,
+  FileSqlIcon,
+  FormatIcon,
+  PlayIcon,
+  PlusIcon,
+  ResetIcon,
+  TerminalIcon,
+  TrashIcon,
+} from "./Icons";
 import "./SQLEditor.css";
 
 const STORAGE_KEY = "shadowbase_saved_queries";
@@ -15,7 +29,13 @@ const SQL_KEYWORDS = [
   "SET", "VALUES", "INTO", "TABLE", "INDEX",
 ];
 
-function SQLEditor({ onQueryExecuted, selectedQuery, editorFontSize = 14, editorAutoSave = true }) {
+function SQLEditor({
+  onQueryExecuted,
+  selectedQuery,
+  editorFontSize = 14,
+  editorAutoSave = true,
+  darkMode = true,
+}) {
   const [query, setQuery] = useState("SELECT * FROM students;");
   const [result, setResult] = useState("");
   const [error, setError] = useState("");
@@ -23,6 +43,10 @@ function SQLEditor({ onQueryExecuted, selectedQuery, editorFontSize = 14, editor
   const [isRunning, setIsRunning] = useState(false);
   const [copyStatus, setCopyStatus] = useState(false);
   const [editorLayout, setEditorLayout] = useState("standard");
+
+  const [isNamingQuery, setIsNamingQuery] = useState(false);
+  const [newQueryName, setNewQueryName] = useState("");
+  const [prevSelectedQuery, setPrevSelectedQuery] = useState(selectedQuery);
 
   const [savedQueries, setSavedQueries] = useState(() => {
     try {
@@ -36,12 +60,19 @@ function SQLEditor({ onQueryExecuted, selectedQuery, editorFontSize = 14, editor
   const [selectedSavedQuery, setSelectedSavedQuery] = useState("");
   const runQueryRef = useRef(null);
 
+  if (selectedQuery && selectedQuery !== prevSelectedQuery) {
+    setPrevSelectedQuery(selectedQuery);
+    setQuery(selectedQuery.query);
+    setResult("Previous query loaded successfully. Ready to validate.");
+    setError("");
+    setStatus("idle");
+    setCopyStatus(false);
+  }
+
   const queryStats = {
     lines: query ? query.split("\n").length : 0,
     characters: query.length,
-    keywords: [
-      ...query.matchAll(/\b[A-Z]+\b/gi),
-    ].filter((match) =>
+    keywords: [...query.matchAll(/\b[A-Z]+\b/gi)].filter((match) =>
       SQL_KEYWORDS.includes(match[0].toUpperCase())
     ).length,
     size: (new Blob([query]).size / 1024).toFixed(2),
@@ -56,15 +87,33 @@ function SQLEditor({ onQueryExecuted, selectedQuery, editorFontSize = 14, editor
     }
   }, [savedQueries, editorAutoSave]);
 
-  useEffect(() => {
-    if (selectedQuery) {
-      setQuery(selectedQuery.query);
-      setResult("Previous query loaded successfully. Ready to validate.");
-      setError("");
-      setStatus("idle");
-      setCopyStatus(false);
-    }
-  }, [selectedQuery]);
+  const handleBeforeMount = (monaco) => {
+    monaco.editor.defineTheme("shadowbase-dark", {
+      base: "vs-dark",
+      inherit: true,
+      rules: [],
+      colors: {
+        "editor.background": "#0d1015",
+        "editor.lineHighlightBackground": "#161b23",
+        "editorLineNumber.foreground": "#525b6d",
+        "editorLineNumber.activeForeground": "#cbd5e1",
+        "editorGutter.background": "#0d1015",
+      },
+    });
+
+    monaco.editor.defineTheme("shadowbase-light", {
+      base: "vs",
+      inherit: true,
+      rules: [],
+      colors: {
+        "editor.background": "#ffffff",
+        "editor.lineHighlightBackground": "#f3f5f8",
+        "editorLineNumber.foreground": "#9ca3af",
+        "editorLineNumber.activeForeground": "#111827",
+        "editorGutter.background": "#ffffff",
+      },
+    });
+  };
 
   const handleFormatQuery = () => {
     if (!query.trim()) {
@@ -104,7 +153,7 @@ function SQLEditor({ onQueryExecuted, selectedQuery, editorFontSize = 14, editor
       await navigator.clipboard.writeText(query);
       setCopyStatus(true);
       setError("");
-      setResult("SQL query copied successfully to clipboard!");
+      setResult("SQL query copied to clipboard.");
     } catch {
       setCopyStatus(false);
       setError("Unable to copy query. Please check clipboard permissions.");
@@ -120,9 +169,12 @@ function SQLEditor({ onQueryExecuted, selectedQuery, editorFontSize = 14, editor
     }
 
     try {
-      const exportPayload = savedQueries.map((item) =>
-        `-- ${item.name}\n-- Saved: ${item.date || "Unknown date"}\n${item.query}`
-      ).join("\n\n");
+      const exportPayload = savedQueries
+        .map(
+          (item) =>
+            `-- ${item.name}\n-- Saved: ${item.date || "Unknown date"}\n${item.query}`
+        )
+        .join("\n\n");
 
       const blob = new Blob([exportPayload], {
         type: "text/sql;charset=utf-8",
@@ -173,87 +225,88 @@ function SQLEditor({ onQueryExecuted, selectedQuery, editorFontSize = 14, editor
       }, 1000);
 
       setError("");
-      setResult("SQL file downloaded successfully!");
+      setResult("SQL file downloaded successfully.");
     } catch {
       setError("Unable to download SQL file. Please try again.");
       setResult("");
     }
   };
 
-  // Update Results, Error Details and Dashboard history
-  const finishQuery = (queryText, queryStatus, message) => {
-    setStatus(queryStatus);
+  const finishQuery = useCallback(
+    (queryText, queryStatus, message) => {
+      setStatus(queryStatus);
 
-    if (queryStatus === "success") {
-      setResult(message);
-      setError("");
-    } else {
-      setError(message);
-      setResult("");
-    }
+      if (queryStatus === "success") {
+        setResult(message);
+        setError("");
+      } else {
+        setError(message);
+        setResult("");
+      }
 
-    if (queryText.trim()) {
-      onQueryExecuted?.(
-        queryText.trim(),
-        queryStatus,
-        message
-      );
-    }
-  };
+      if (queryText.trim()) {
+        onQueryExecuted?.(queryText.trim(), queryStatus, message);
+      }
+    },
+    [onQueryExecuted]
+  );
 
-  const validateQuery = (trimmedQuery) => {
-    if (!trimmedQuery) {
-      finishQuery("", "error", "Please enter a SQL query.");
-      return;
-    }
+  const validateQuery = useCallback(
+    (trimmedQuery) => {
+      if (!trimmedQuery) {
+        finishQuery("", "error", "Please enter a SQL query.");
+        return;
+      }
 
-    const sqlPattern =
-      /^(SELECT|INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|TRUNCATE)\b/i;
+      const sqlPattern =
+        /^(SELECT|INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|TRUNCATE)\b/i;
 
-    if (!sqlPattern.test(trimmedQuery)) {
+      if (!sqlPattern.test(trimmedQuery)) {
+        finishQuery(
+          trimmedQuery,
+          "error",
+          "Invalid SQL query. Please check your statement."
+        );
+        return;
+      }
+
+      const openBrackets = (trimmedQuery.match(/\(/g) || []).length;
+      const closeBrackets = (trimmedQuery.match(/\)/g) || []).length;
+
+      if (openBrackets !== closeBrackets) {
+        finishQuery(
+          trimmedQuery,
+          "error",
+          "Parentheses do not match. Please check the opening and closing brackets."
+        );
+        return;
+      }
+
+      const incompletePatterns = [
+        /^SELECT\s+(?:\*|[\w,\s.]+)\s+FROM\s*;?$/i,
+        /^INSERT\s+INTO\s+\w*\s*;?$/i,
+        /^UPDATE\s+\w+\s+SET\s*;?$/i,
+        /^DELETE\s+FROM\s*;?$/i,
+        /^CREATE\s+TABLE\s+\w*\s*;?$/i,
+      ];
+
+      if (incompletePatterns.some((pattern) => pattern.test(trimmedQuery))) {
+        finishQuery(
+          trimmedQuery,
+          "error",
+          "SQL query appears incomplete. Please complete the statement before running validation."
+        );
+        return;
+      }
+
       finishQuery(
         trimmedQuery,
-        "error",
-        "Invalid SQL query. Please check your statement."
+        "success",
+        "Basic SQL validation passed! Actual database execution is not connected yet."
       );
-      return;
-    }
-
-    const openBrackets = (trimmedQuery.match(/\(/g) || []).length;
-    const closeBrackets = (trimmedQuery.match(/\)/g) || []).length;
-
-    if (openBrackets !== closeBrackets) {
-      finishQuery(
-        trimmedQuery,
-        "error",
-        "Parentheses do not match. Please check the opening and closing brackets."
-      );
-      return;
-    }
-
-    const incompletePatterns = [
-      /^SELECT\s+(?:\*|[\w,\s.]+)\s+FROM\s*;?$/i,
-      /^INSERT\s+INTO\s+\w*\s*;?$/i,
-      /^UPDATE\s+\w+\s+SET\s*;?$/i,
-      /^DELETE\s+FROM\s*;?$/i,
-      /^CREATE\s+TABLE\s+\w*\s*;?$/i,
-    ];
-
-    if (incompletePatterns.some((pattern) => pattern.test(trimmedQuery))) {
-      finishQuery(
-        trimmedQuery,
-        "error",
-        "SQL query appears incomplete. Please complete the statement before running validation."
-      );
-      return;
-    }
-
-    finishQuery(
-      trimmedQuery,
-      "success",
-      "Basic SQL validation passed! Actual database execution is not connected yet."
-    );
-  };
+    },
+    [finishQuery]
+  );
 
   const runQuery = useCallback(async () => {
     if (isRunning) return;
@@ -265,51 +318,53 @@ function SQLEditor({ onQueryExecuted, selectedQuery, editorFontSize = 14, editor
 
     const trimmedQuery = query.trim();
 
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    await new Promise((resolve) => setTimeout(resolve, 400));
 
     validateQuery(trimmedQuery);
     setIsRunning(false);
-  }, [query, isRunning, onQueryExecuted]);
+  }, [query, isRunning, validateQuery]);
 
   useEffect(() => {
     runQueryRef.current = runQuery;
   }, [runQuery]);
 
-  const handleSaveQuery = () => {
-    const trimmedQuery = query.trim();
-
-    if (!trimmedQuery) {
-      alert("Please enter a query before saving.");
+  const startSaveQuery = () => {
+    if (!query.trim()) {
+      setError("Please enter a SQL query before saving.");
+      setResult("");
       return;
     }
+    setIsNamingQuery(true);
+    setNewQueryName("");
+  };
 
-    const queryName = window.prompt("Enter a name for your SQL query:");
+  const confirmSaveQuery = (event) => {
+    event.preventDefault();
+    const trimmedQuery = query.trim();
+    const trimmedName = newQueryName.trim();
 
-    if (!queryName || !queryName.trim()) return;
+    if (!trimmedQuery || !trimmedName) return;
 
     const newSavedQuery = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      name: queryName.trim(),
+      name: trimmedName,
       query: trimmedQuery,
       date: new Date().toLocaleString(),
     };
 
-    setSavedQueries((previous) => [
-      newSavedQuery,
-      ...previous,
-    ]);
-
+    setSavedQueries((previous) => [newSavedQuery, ...previous]);
     setSelectedSavedQuery(newSavedQuery.id);
-    alert("Query saved successfully!");
+    setIsNamingQuery(false);
+    setNewQueryName("");
+    setError("");
+    setResult(`Saved script "${trimmedName}".`);
   };
 
   const handleLoadSavedQuery = (event) => {
     const queryId = event.target.value;
     setSelectedSavedQuery(queryId);
 
-    const foundQuery = savedQueries.find(
-      (item) => item.id === queryId
-    );
+    const foundQuery = savedQueries.find((item) => item.id === queryId);
 
     if (foundQuery) {
       setQuery(foundQuery.query);
@@ -321,10 +376,7 @@ function SQLEditor({ onQueryExecuted, selectedQuery, editorFontSize = 14, editor
   };
 
   const handleDeleteSavedQuery = () => {
-    if (!selectedSavedQuery) {
-      alert("Please select a saved query first.");
-      return;
-    }
+    if (!selectedSavedQuery) return;
 
     const confirmed = window.confirm(
       "Are you sure you want to delete this saved query?"
@@ -337,6 +389,8 @@ function SQLEditor({ onQueryExecuted, selectedQuery, editorFontSize = 14, editor
     );
 
     setSelectedSavedQuery("");
+    setResult("Saved query deleted.");
+    setError("");
   };
 
   const clearQuery = () => {
@@ -354,294 +408,335 @@ function SQLEditor({ onQueryExecuted, selectedQuery, editorFontSize = 14, editor
     <section className="sql-editor">
       <div className="editor-header">
         <div className="editor-heading">
-          <div className="editor-icon">⌘</div>
+          <span className="editor-heading-icon">
+            <TerminalIcon size={16} />
+          </span>
           <div>
             <h2>SQL Editor</h2>
-            <p>Write, save, format, export and validate your SQL scripts.</p>
+            <p>Write, format, save, and validate PostgreSQL scripts.</p>
           </div>
         </div>
 
         <span className="editor-language">
-          <span className="language-dot"></span>
+          <span className="language-dot" />
           PostgreSQL
         </span>
       </div>
 
-      <div className="editor-toolbar">
-        <div className="editor-file">
-          <span>▤</span>
-          <span>query.sql</span>
-        </div>
+      {/* Editor Surface */}
+      <div className="editor-frame">
+        <div className="editor-toolbar">
+          <div className="editor-file">
+            <FileSqlIcon size={14} />
+            <span>query.sql</span>
+          </div>
 
-        <div className="editor-toolbar-actions">
-          <span className="editor-mode">
-            PostgreSQL Mode · Ctrl + Enter to Validate
-          </span>
-          <button
-            type="button"
-            className="editor-layout-toggle"
-            onClick={() => setEditorLayout((current) =>
-              current === "standard" ? "expanded" : "standard"
-            )}
-            aria-pressed={editorLayout === "expanded"}
-          >
-            {editorLayout === "expanded" ? "↙ Compact view" : "↗ Expand editor"}
-          </button>
-        </div>
-      </div>
-
-      {/* Monaco Editor */}
-      <div className={`editor-container ${editorLayout === "expanded" ? "editor-container-expanded" : ""}`}>
-        <Editor
-          height={editorLayout === "expanded" ? "520px" : "320px"}
-          defaultLanguage="sql"
-          theme="vs-dark"
-          value={query}
-          onChange={(value) => {
-            setQuery(value || "");
-            setCopyStatus(false);
-          }}
-          onMount={(editor, monaco) => {
-            editor.addCommand(
-              monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter,
-              () => {
-                runQueryRef.current?.();
+          <div className="editor-toolbar-actions">
+            <span className="editor-mode">
+              Ctrl + Enter to Validate
+            </span>
+            <button
+              type="button"
+              className="editor-layout-toggle"
+              onClick={() =>
+                setEditorLayout((current) =>
+                  current === "standard" ? "expanded" : "standard"
+                )
               }
-            );
-          }}
-          options={{
-            minimap: { enabled: false },
-            fontSize: Number(editorFontSize) || 14,
-            automaticLayout: true,
-            wordWrap: "on",
-            scrollBeyondLastLine: false,
-            padding: { top: 18, bottom: 18 },
-            lineNumbers: "on",
-            renderLineHighlight: "all",
-            roundedSelection: true,
-            cursorBlinking: "smooth",
-            smoothScrolling: true,
-            tabSize: 2,
-          }}
-        />
-      </div>
-
-      {/* Query Statistics */}
-      <div className="query-statistics">
-        <div className="statistics-heading">
-          <div>
-            <h3>Query Statistics</h3>
-            <p>Live analysis of your SQL query</p>
-          </div>
-
-          <span className="statistics-live">
-            <span></span> LIVE
-          </span>
-        </div>
-
-        <div className="statistics-grid">
-          <div className="query-stat-card query-stat-purple">
-            <div className="query-stat-icon">☷</div>
-            <div>
-              <span>Total Lines</span>
-              <h3>{queryStats.lines}</h3>
-            </div>
-          </div>
-
-          <div className="query-stat-card query-stat-blue">
-            <div className="query-stat-icon">Aa</div>
-            <div>
-              <span>Characters</span>
-              <h3>{queryStats.characters}</h3>
-            </div>
-          </div>
-
-          <div className="query-stat-card query-stat-cyan">
-            <div className="query-stat-icon">⌘</div>
-            <div>
-              <span>SQL Keywords</span>
-              <h3>{queryStats.keywords}</h3>
-            </div>
-          </div>
-
-          <div className="query-stat-card query-stat-green">
-            <div className="query-stat-icon">KB</div>
-            <div>
-              <span>Query Size</span>
-              <h3>{queryStats.size} KB</h3>
-            </div>
+              aria-pressed={editorLayout === "expanded"}
+            >
+              {editorLayout === "expanded" ? (
+                <>
+                  <CollapseIcon size={13} />
+                  Compact
+                </>
+              ) : (
+                <>
+                  <ExpandIcon size={13} />
+                  Expand
+                </>
+              )}
+            </button>
           </div>
         </div>
+
+        <div
+          className={`editor-container ${
+            editorLayout === "expanded" ? "editor-container-expanded" : ""
+          }`}
+        >
+          <Editor
+            height={editorLayout === "expanded" ? "500px" : "300px"}
+            defaultLanguage="sql"
+            theme={darkMode ? "shadowbase-dark" : "shadowbase-light"}
+            beforeMount={handleBeforeMount}
+            value={query}
+            onChange={(value) => {
+              setQuery(value || "");
+              setCopyStatus(false);
+            }}
+            onMount={(editor, monaco) => {
+              editor.addCommand(
+                monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter,
+                () => {
+                  runQueryRef.current?.();
+                }
+              );
+            }}
+            options={{
+              minimap: { enabled: false },
+              fontSize: Number(editorFontSize) || 14,
+              fontFamily: "'JetBrains Mono', ui-monospace, monospace",
+              automaticLayout: true,
+              wordWrap: "on",
+              scrollBeyondLastLine: false,
+              padding: { top: 14, bottom: 14 },
+              lineNumbers: "on",
+              renderLineHighlight: "line",
+              roundedSelection: true,
+              cursorBlinking: "smooth",
+              smoothScrolling: true,
+              tabSize: 2,
+            }}
+          />
+        </div>
+
+        {/* Compact Live Metrics Bar */}
+        <div className="editor-metrics-bar">
+          <div className="metric-item">
+            <span>Lines</span>
+            <strong>{queryStats.lines}</strong>
+          </div>
+          <div className="metric-item">
+            <span>Characters</span>
+            <strong>{queryStats.characters}</strong>
+          </div>
+          <div className="metric-item">
+            <span>SQL Keywords</span>
+            <strong>{queryStats.keywords}</strong>
+          </div>
+          <div className="metric-item">
+            <span>Payload</span>
+            <strong>{queryStats.size} KB</strong>
+          </div>
+        </div>
       </div>
 
-      {/* Saved Queries */}
+      {/* Saved Scripts Bar */}
       <div className="saved-query-section">
         <div className="saved-query-info">
-          <div>
-            <strong>Saved Queries</strong>
-            <small>{savedQueries.length} queries saved</small>
+          <strong>Saved Scripts</strong>
+          <span>{savedQueries.length} stored locally</span>
+        </div>
+
+        {isNamingQuery ? (
+          <form className="save-query-inline-form" onSubmit={confirmSaveQuery}>
+            <input
+              type="text"
+              value={newQueryName}
+              onChange={(e) => setNewQueryName(e.target.value)}
+              placeholder="Script name (e.g. create_users_index)"
+              aria-label="Script name"
+              autoFocus
+            />
+            <button
+              type="submit"
+              className="save-confirm-btn"
+              disabled={!newQueryName.trim()}
+            >
+              Save
+            </button>
+            <button
+              type="button"
+              className="save-cancel-btn"
+              onClick={() => {
+                setIsNamingQuery(false);
+                setNewQueryName("");
+              }}
+            >
+              Cancel
+            </button>
+          </form>
+        ) : (
+          <div className="saved-query-controls">
+            <select
+              value={selectedSavedQuery}
+              onChange={handleLoadSavedQuery}
+              className="saved-query-select"
+              aria-label="Select a saved SQL query"
+            >
+              <option value="">Select saved script...</option>
+              {savedQueries.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+
+            <button
+              type="button"
+              className="editor-secondary-btn"
+              onClick={startSaveQuery}
+              disabled={isRunning}
+            >
+              <PlusIcon size={14} />
+              Save Script
+            </button>
+
+            <button
+              type="button"
+              className="editor-secondary-btn"
+              onClick={handleExportSavedQueries}
+              disabled={savedQueries.length === 0 || isRunning}
+            >
+              <DownloadIcon size={14} />
+              Export All
+            </button>
+
+            <button
+              type="button"
+              className="editor-danger-btn"
+              onClick={handleDeleteSavedQuery}
+              disabled={!selectedSavedQuery || isRunning}
+              aria-label="Delete selected saved query"
+            >
+              <TrashIcon size={14} />
+              Delete
+            </button>
           </div>
-        </div>
-
-        <div className="saved-query-controls">
-          <select
-            value={selectedSavedQuery}
-            onChange={handleLoadSavedQuery}
-            className="saved-query-select"
-          >
-            <option value="">Select a saved query</option>
-
-            {savedQueries.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </select>
-
-          <button
-            className="save-query-btn"
-            onClick={handleSaveQuery}
-            disabled={isRunning}
-          >
-            + Save Query
-          </button>
-
-          <button
-            className="export-saved-query-btn"
-            type="button"
-            onClick={handleExportSavedQueries}
-            disabled={savedQueries.length === 0 || isRunning}
-          >
-            ⤓ Export All
-          </button>
-
-          <button
-            className="delete-saved-query-btn"
-            onClick={handleDeleteSavedQuery}
-            disabled={!selectedSavedQuery || isRunning}
-          >
-            Delete
-          </button>
-        </div>
+        )}
       </div>
 
-      {/* SQL Actions */}
+      {/* Action Toolbar */}
       <div className="sql-action-area">
-        <div className="sql-editor-hint">
-          <span className="hint-dot"></span>
-
-          {isRunning
-            ? "Validating your query..."
-            : status === "success"
-            ? "Query validation successful"
-            : status === "error"
-            ? "Query validation failed"
-            : "Ready to validate your query"}
+        <div className={`sql-editor-hint status-${status}`}>
+          <span className="hint-dot" />
+          <span>
+            {isRunning
+              ? "Validating SQL syntax..."
+              : status === "success"
+              ? "Validation passed"
+              : status === "error"
+              ? "Validation failed"
+              : "Ready to validate"}
+          </span>
         </div>
 
         <div className="sql-buttons">
           <button
-            className="clear-btn"
+            type="button"
+            className="editor-secondary-btn"
             onClick={clearQuery}
             disabled={isRunning}
           >
-            <span>↻</span> Clear
+            <ResetIcon size={14} />
+            Clear
           </button>
 
           <button
-            className="format-query-btn"
+            type="button"
+            className="editor-secondary-btn"
             onClick={handleFormatQuery}
             disabled={isRunning}
           >
-            ✨ Format SQL
+            <FormatIcon size={14} />
+            Format SQL
           </button>
 
           <button
-            className="copy-query-btn"
+            type="button"
+            className="editor-secondary-btn"
             onClick={handleCopyQuery}
             disabled={isRunning}
           >
-            {copyStatus ? "✓ Copied!" : "📋 Copy SQL"}
+            {copyStatus ? <CheckIcon size={14} /> : <CopyIcon size={14} />}
+            {copyStatus ? "Copied" : "Copy SQL"}
           </button>
 
           <button
-            className="download-query-btn"
+            type="button"
+            className="editor-secondary-btn"
             onClick={handleDownloadSQL}
             disabled={isRunning}
           >
-            ⬇ Download SQL
+            <DownloadIcon size={14} />
+            Download .sql
           </button>
 
           <button
+            type="button"
             className="run-btn"
             onClick={() => runQueryRef.current?.()}
             disabled={isRunning}
           >
             {isRunning ? (
               <>
-                <span className="run-spinner"></span>
+                <span className="run-spinner" />
                 Running...
               </>
             ) : (
               <>
-                <span>▶</span> Run Query
+                <PlayIcon size={12} />
+                Run Query
               </>
             )}
           </button>
         </div>
       </div>
 
-      {/* Results Section */}
-      <div className="sql-output results-panel">
-        <div className="output-heading">
-          <div className="output-title">
-            <span className="output-icon result-icon">✓</span>
-            <h3>Results</h3>
+      {/* Results & Error Details Split Grid */}
+      <div className="sql-output-grid">
+        <div className="sql-output results-panel">
+          <div className="output-heading">
+            <div className="output-title">
+              <span className="output-icon result-icon">
+                <CheckIcon size={14} />
+              </span>
+              <h3>Results</h3>
+            </div>
+
+            <span className={`output-status ${status === "success" ? "success" : "neutral"}`}>
+              {isRunning ? "Running" : status === "success" ? "Success" : "Idle"}
+            </span>
           </div>
 
-          <span className="output-status success">
+          <p className="output-body">
             {isRunning
-              ? "Running"
-              : status === "success"
-              ? "Success"
-              : "Waiting"}
-          </span>
+              ? "Please wait while your query is being validated..."
+              : result ||
+                "Validation output and script status will appear here."}
+          </p>
         </div>
 
-        <p>
-          {isRunning
-            ? "Please wait while your query is being validated..."
-            : result ||
-              "Successful query results will appear here after validation."}
-        </p>
-      </div>
+        <div className="sql-output error-panel">
+          <div className="output-heading">
+            <div className="output-title">
+              <span className="output-icon error-icon">
+                <AlertIcon size={14} />
+              </span>
+              <h3>Error Details</h3>
+            </div>
 
-      {/* Improved Error Details */}
-      <div className="sql-output error-panel">
-        <div className="output-heading">
-          <div className="output-title">
-            <span className="output-icon error-icon">!</span>
-            <h3>Error Details</h3>
+            <span className={`output-status ${error ? "error" : "success"}`}>
+              {isRunning ? "Checking" : error ? "Error" : "No Errors"}
+            </span>
           </div>
 
-          <span className={`output-status ${error ? "error" : "success"}`}>
-            {isRunning ? "Checking" : error ? "Error" : "No Errors"}
-          </span>
+          {isRunning ? (
+            <p className="output-body">Checking query for validation errors...</p>
+          ) : error ? (
+            <div className="output-error-content">
+              <p className="output-body">{error}</p>
+              <small>
+                Reported by frontend SQL validation. Live database execution is not connected yet.
+              </small>
+            </div>
+          ) : (
+            <p className="output-body">
+              No errors detected. Your query is ready for validation.
+            </p>
+          )}
         </div>
-
-        {isRunning ? (
-          <p>Checking query for validation errors...</p>
-        ) : error ? (
-          <div>
-            <p>{error}</p>
-            <small>
-              This message is from frontend validation or an editor action.
-              Actual database execution is not connected yet.
-            </small>
-          </div>
-        ) : (
-          <p>No errors detected. Your query is ready for validation.</p>
-        )}
       </div>
     </section>
   );
