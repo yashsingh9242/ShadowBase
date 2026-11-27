@@ -92,7 +92,7 @@ function Settings({ settings: externalSettings, onSettingsChange }) {
           </select>
         </div>
         <div className="settings-toggle-row">
-          <div><h3>Auto Save Preference</h3><p>Persist saved SQL scripts and workspace activity in this browser.</p></div>
+          <div><h3>Auto Save Preference</h3><p>Automatically save your saved SQL scripts in this browser.</p></div>
           <label className="settings-switch"><input type="checkbox" checked={settings.autoSave} onChange={(e) => handleChange("autoSave", e.target.checked)} /><span className="settings-slider"></span></label>
         </div>
       </section>
