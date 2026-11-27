@@ -8,6 +8,7 @@ import "./Dashboard.css";
 function Dashboard({
   activePage = "Dashboard",
   connectionStatus = {},
+  editorFontSize = 14,
 }) {
   const [queryHistory, setQueryHistory] = useState(() => {
     try {
@@ -98,10 +99,6 @@ function Dashboard({
     );
   };
 
-  const successfulQueries = queryHistory.filter(
-    (item) => item.status === "success"
-  ).length;
-
   const failedQueries = queryHistory.filter(
     (item) => item.status === "error"
   ).length;
@@ -155,7 +152,7 @@ function Dashboard({
           </h1>
 
           <p>
-            Manage your database migrations and monitor your SQL workspace.
+            Manage SQL scripts, review validation activity and organize migration drafts.
           </p>
         </div>
 
@@ -208,7 +205,7 @@ function Dashboard({
 
           <h2>Local</h2>
           <h3>Migration Workspace</h3>
-          <p>Backend integration is scheduled after Week 4</p>
+          <p>Backend integration is planned after frontend finalization</p>
           <div className="stat-decoration cyan-decoration"></div>
         </div>
       </section>
@@ -374,6 +371,7 @@ function Dashboard({
           <SQLEditor
             onQueryExecuted={handleQueryExecuted}
             selectedQuery={selectedQuery}
+            editorFontSize={editorFontSize}
           />
         </div>
       </section>
