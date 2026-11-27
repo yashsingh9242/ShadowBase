@@ -1,0 +1,37 @@
+                                               Week -4 Task Distribution And Goals
+
+
+1. Yash Singh
+Finalize React frontend UI.
+Improve Dashboard and Migration Console.
+Add layout/theme improvements.
+Implement Save and Export SQL Script functionality.
+Fix frontend bugs and prepare the final UI.
+
+2. Koti
+Finalize Shadow Database management.
+Complete database lifecycle management.
+Finalize SQL execution APIs.
+Test backend APIs and database connectivity.
+Fix backend integration issues.
+
+3. Edara Kusuma
+Finalize Debezium configuration.
+Complete Kafka integration.
+Verify CDC event capturing and streaming.
+Test database change event flow.
+Fix Kafka and Debezium issues.
+
+4. Aditya
+Complete Java Consumer implementation.
+Finalize SQL traffic replay functionality.
+Improve SQL error detection and logging.
+Complete JSqlParser bonus feature (if possible).
+Test the complete replay process.
+
+Week 4 Final Goals:
+Complete all individual modules.
+Integrate Frontend and Backend.
+Test the complete ShadowBase workflow.
+Fix bugs and errors.
+Prepare the final project demonstration.
