@@ -28,7 +28,7 @@ function Dashboard({
   const getStatusLabel = (status) => {
     if (status === "connected") return "Connected";
     if (status === "disconnected") return "Disconnected";
-    return "Waiting for API";
+    return "Deferred";
   };
 
   useEffect(() => {
@@ -168,7 +168,7 @@ function Dashboard({
 
           <div className={`dashboard-status-item status-${databaseStatus}`}>
             <span className="dashboard-status-dot"></span>
-            <span>PostgreSQL</span>
+            <span>Database</span>
             <strong>{getStatusLabel(databaseStatus)}</strong>
           </div>
         </div>
@@ -206,9 +206,9 @@ function Dashboard({
             <span className="stat-label">DATABASE STATUS</span>
           </div>
 
-          <h2>Pending</h2>
-          <h3>Migration Status</h3>
-          <p>Current migration overview</p>
+          <h2>Local</h2>
+          <h3>Migration Workspace</h3>
+          <p>Backend integration is scheduled after Week 4</p>
           <div className="stat-decoration cyan-decoration"></div>
         </div>
       </section>
@@ -227,7 +227,7 @@ function Dashboard({
               </span>
               <h2>Recent Errors</h2>
               <p>
-                Monitor failed SQL query validations in your workspace.
+                Review frontend SQL validation failures. Database execution errors will be included after backend integration.
               </p>
             </div>
           </div>
@@ -258,7 +258,7 @@ function Dashboard({
                     <div>
                       <span className="dashboard-error-label">
                         <span className="error-mini-dot"></span>
-                        VALIDATION FAILED
+                        SQL VALIDATION FAILED
                       </span>
                       <span className="dashboard-error-type">
                         Frontend validation
@@ -337,7 +337,7 @@ function Dashboard({
         <div className="dashboard-error-bottom">
           <span>
             <span className="dashboard-error-bottom-dot"></span>
-            Validation history is stored in this browser
+            Frontend validation history · Stored in this browser
           </span>
           <span>{failedQueries} total failed validations</span>
         </div>
