@@ -7,75 +7,67 @@ import Settings from "./Components/Settings";
 
 import "./App.css";
 
+const DEFAULT_SETTINGS = {
+  workspaceName: "My Database",
+  timezone: "Asia/Kolkata",
+  fontSize: "14",
+  autoSave: true,
+  darkMode: true,
+  notifications: true,
+};
+
+function readSettings() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("shadowbase_settings"));
+    return { ...DEFAULT_SETTINGS, ...(saved && typeof saved === "object" ? saved : {}) };
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
+}
+
 const initialConnectionStatus = {
-  backend: {
-    status: "pending",
-    message: "Backend integration planned after Week 4",
-  },
-  database: {
-    status: "pending",
-    message: "Database integration planned after Week 4",
-  },
+  backend: { status: "pending", message: "Backend integration follows frontend finalization" },
+  database: { status: "pending", message: "Database integration follows frontend finalization" },
 };
 
 function App() {
   const [activePage, setActivePage] = useState("Dashboard");
+  const [connectionStatus] = useState(initialConnectionStatus);
+  const [settings, setSettings] = useState(readSettings);
 
-  const [connectionStatus] = useState(
-    initialConnectionStatus
-  );
-
-  const [workspaceName, setWorkspaceName] = useState(() => {
-    try {
-      const savedSettings = JSON.parse(
-        localStorage.getItem("shadowbase_settings")
-      );
-
-      return savedSettings?.workspaceName || "My Database";
-    } catch {
-      return "My Database";
-    }
-  });
+  const handleSettingsChange = (nextSettings) => {
+    setSettings((previous) => ({ ...previous, ...nextSettings }));
+  };
 
   const renderPage = () => {
-    switch (activePage) {
-      case "Settings":
-        return (
-          <Settings
-            onWorkspaceNameChange={setWorkspaceName}
-          />
-        );
-
-      case "Dashboard":
-      case "SQL Editor":
-      case "Query Logs":
-      case "Migration History":
-      default:
-        return (
-          <Dashboard
-            activePage={activePage}
-            connectionStatus={connectionStatus}
-          />
-        );
+    if (activePage === "Settings") {
+      return (
+        <Settings
+          settings={settings}
+          onSettingsChange={handleSettingsChange}
+        />
+      );
     }
+
+    return (
+      <Dashboard
+        activePage={activePage}
+        connectionStatus={connectionStatus}
+        editorFontSize={Number(settings.fontSize) || 14}
+      />
+    );
   };
 
   return (
-    <div className="app-container">
+    <div className={`app-container ${settings.darkMode ? "theme-dark" : "theme-light"}`}>
       <Navbar
-        workspaceName={workspaceName}
+        workspaceName={settings.workspaceName}
         connectionStatus={connectionStatus}
       />
 
       <div className="main-layout">
-        <Sidebar
-          activePage={activePage}
-          setActivePage={setActivePage}
-        />
-
-        <main className="main-content">
-          {renderPage()}
-        </main>
+        <Sidebar activePage={activePage} setActivePage={setActivePage} />
+        <main className="main-content">{renderPage()}</main>
       </div>
     </div>
   );
