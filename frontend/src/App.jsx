@@ -54,6 +54,7 @@ function App() {
         activePage={activePage}
         connectionStatus={connectionStatus}
         editorFontSize={Number(settings.fontSize) || 14}
+        editorAutoSave={settings.autoSave}
       />
     );
   };
