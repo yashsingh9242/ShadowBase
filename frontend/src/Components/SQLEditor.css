@@ -672,3 +672,23 @@
     width: 100%;
   }
 }
+
+/* Week 4 editor toolbar and responsive polish */
+.editor-toolbar-actions { display:flex; align-items:center; justify-content:flex-end; gap:12px; flex-wrap:wrap; }
+.editor-layout-toggle { padding:7px 11px; border:1px solid rgba(129,140,248,.28); border-radius:8px; background:rgba(99,102,241,.12); color:#c7d2fe; font-size:11px; font-weight:600; }
+.editor-layout-toggle:hover { background:rgba(99,102,241,.24); }
+.editor-container-expanded { border-color:rgba(129,140,248,.45); box-shadow:0 0 0 3px rgba(99,102,241,.08); }
+.export-saved-query-btn { padding:10px 14px; border:1px solid rgba(34,211,238,.3); border-radius:8px; background:rgba(8,145,178,.15); color:#67e8f9; font-size:12px; font-weight:600; }
+.export-saved-query-btn:hover:not(:disabled) { background:rgba(8,145,178,.28); transform:translateY(-1px); }
+.export-saved-query-btn:disabled { opacity:.45; cursor:not-allowed; }
+@media (max-width:700px) {
+  .sql-editor { padding:16px; }
+  .editor-toolbar { align-items:flex-start; flex-direction:column; }
+  .editor-toolbar-actions { width:100%; justify-content:space-between; }
+  .saved-query-controls { width:100%; }
+  .saved-query-select { width:100%; }
+  .sql-buttons { width:100%; }
+  .sql-buttons button { flex:1 1 140px; }
+  .statistics-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (max-width:420px) { .statistics-grid { grid-template-columns:1fr; } .editor-toolbar-actions { align-items:flex-start; flex-direction:column; } }
