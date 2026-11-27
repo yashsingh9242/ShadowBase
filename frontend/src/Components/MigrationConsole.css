@@ -378,3 +378,33 @@
   background: #818cf8;
   box-shadow: 0 0 9px rgba(129, 140, 248, 0.65);
 }
+
+
+.console-local {
+  color: #a5b4fc;
+  border-color: rgba(129, 140, 248, 0.28);
+  background: rgba(99, 102, 241, 0.09);
+}
+.console-local .console-status-dot {
+  background: #818cf8;
+  box-shadow: 0 0 9px rgba(129, 140, 248, 0.65);
+}
+.console-log-content {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 7px;
+}
+.console-log-query {
+  max-height: 120px;
+  overflow: auto;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(129, 140, 248, 0.15);
+  border-radius: 8px;
+  color: #a5b4fc;
+  background: rgba(15, 23, 42, 0.75);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 11px/1.6 Consolas, "Courier New", monospace;
+}
