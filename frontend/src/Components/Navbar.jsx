@@ -13,7 +13,7 @@ function Navbar({
   const getStatusLabel = (status) => {
     if (status === "connected") return "Connected";
     if (status === "disconnected") return "Disconnected";
-    return "Waiting for API";
+    return "Deferred";
   };
 
   return (
