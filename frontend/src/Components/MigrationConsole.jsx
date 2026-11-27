@@ -66,7 +66,7 @@ function MigrationConsole({ logs = [] }) {
         <div>
           <span className="console-eyebrow">DEVELOPER TOOLS</span>
           <h2>Migration Console</h2>
-          <p>Monitor migration execution logs, errors and system messages.</p>
+          <p>Review SQL validation activity, migration drafts and workspace messages.</p>
         </div>
 
         <div className={`console-status console-${consoleStatus}`}>
@@ -153,9 +153,14 @@ function MigrationConsole({ logs = [] }) {
                   [{String(log.type).toUpperCase()}]
                 </span>
 
-                <span className="console-log-message">
-                  {log.message}
-                </span>
+                <div className="console-log-content">
+                  <span className="console-log-message">
+                    {log.message}
+                  </span>
+                  {log.query && (
+                    <pre className="console-log-query">{log.query}</pre>
+                  )}
+                </div>
               </div>
             ))
           )}
