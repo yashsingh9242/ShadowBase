@@ -324,3 +324,14 @@
     width: 100%;
   }
 }
+/* Week 4 settings polish */
+.settings-page { max-width: 1120px; margin: 0 auto; }
+.settings-help { color: #64748b; font-size: 11px; }
+.settings-theme-preview { display:flex; align-items:center; gap:14px; margin-top:18px; color:#94a3b8; font-size:12px; }
+.theme-preview-card { width:112px; padding:10px; border:1px solid rgba(148,163,184,.25); border-radius:10px; }
+.preview-dark { background:#0f172a; }
+.preview-light { background:#f8fafc; }
+.preview-dot { display:inline-block; width:6px; height:6px; margin-right:4px; border-radius:50%; background:#818cf8; }
+.preview-line { height:5px; width:80%; margin-top:9px; border-radius:5px; background:#64748b; opacity:.65; }
+.preview-line.short { width:52%; margin-top:5px; }
+.settings-field input:focus-visible, .settings-field select:focus-visible { outline:2px solid #818cf8; outline-offset:2px; }
