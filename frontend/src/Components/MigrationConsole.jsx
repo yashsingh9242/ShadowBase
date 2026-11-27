@@ -8,8 +8,11 @@ function MigrationConsole({ logs = [] }) {
   // Frontend-only activity console. Backend execution is intentionally deferred.
   const consoleStatus = "local";
 
-  const visibleLogs = clearBoundaryId
-    ? logs.slice(0, Math.max(0, logs.findIndex((log) => log.id === clearBoundaryId)))
+  const clearIndex = clearBoundaryId
+    ? logs.findIndex((log) => log.id === clearBoundaryId)
+    : -1;
+  const visibleLogs = clearBoundaryId && clearIndex >= 0
+    ? logs.slice(0, clearIndex)
     : logs;
 
   const filteredLogs = visibleLogs.filter((log) => {
@@ -54,7 +57,7 @@ function MigrationConsole({ logs = [] }) {
 
     return {
       title: "No execution logs available",
-      description: "Run SQL validation or create a migration draft to see frontend activity here. Database execution starts after Week 4.",
+      description: "Run SQL validation or create a migration draft to see frontend activity here. Database execution will be enabled during the backend integration phase.",
     };
   };
 
@@ -124,7 +127,7 @@ function MigrationConsole({ logs = [] }) {
 
           <div className="console-welcome">
             <span className="console-prompt">$</span>
-            <span>Backend integration is intentionally deferred until Week 4 frontend completion.</span>
+            <span>Backend and database integration will follow the finalized frontend.</span>
           </div>
 
           {filteredLogs.length === 0 ? (
