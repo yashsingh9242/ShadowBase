@@ -9,6 +9,7 @@ function Dashboard({
   activePage = "Dashboard",
   connectionStatus = {},
   editorFontSize = 14,
+  editorAutoSave = true,
 }) {
   const [queryHistory, setQueryHistory] = useState(() => {
     try {
@@ -372,6 +373,7 @@ function Dashboard({
             onQueryExecuted={handleQueryExecuted}
             selectedQuery={selectedQuery}
             editorFontSize={editorFontSize}
+            editorAutoSave={editorAutoSave}
           />
         </div>
       </section>
