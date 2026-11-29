@@ -1,6 +1,8 @@
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import Editor from "@monaco-editor/react";
 import { format } from "sql-formatter";
+
 import {
   AlertIcon,
   CheckIcon,
@@ -16,6 +18,8 @@ import {
   TerminalIcon,
   TrashIcon,
 } from "./Icons";
+
+import { executeSQLQuery } from "../services/queryService";
 import "./SQLEditor.css";
 
 const STORAGE_KEY = "shadowbase_saved_queries";
@@ -31,6 +35,7 @@ const SQL_KEYWORDS = [
 
 function SQLEditor({
   onQueryExecuted,
+  connectionId,
   selectedQuery,
   editorFontSize = 14,
   editorAutoSave = true,
@@ -44,13 +49,18 @@ function SQLEditor({
   const [copyStatus, setCopyStatus] = useState(false);
   const [editorLayout, setEditorLayout] = useState("standard");
 
+  // Actual backend query response
+  const [queryResult, setQueryResult] = useState(null);
+
   const [isNamingQuery, setIsNamingQuery] = useState(false);
   const [newQueryName, setNewQueryName] = useState("");
-  const [prevSelectedQuery, setPrevSelectedQuery] = useState(selectedQuery);
 
   const [savedQueries, setSavedQueries] = useState(() => {
     try {
-      const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      const parsed = JSON.parse(
+        localStorage.getItem(STORAGE_KEY)
+      );
+
       return Array.isArray(parsed) ? parsed : [];
     } catch {
       return [];
@@ -60,33 +70,43 @@ function SQLEditor({
   const [selectedSavedQuery, setSelectedSavedQuery] = useState("");
   const runQueryRef = useRef(null);
 
-  if (selectedQuery && selectedQuery !== prevSelectedQuery) {
-    setPrevSelectedQuery(selectedQuery);
-    setQuery(selectedQuery.query);
-    setResult("Previous query loaded successfully. Ready to validate.");
-    setError("");
-    setStatus("idle");
-    setCopyStatus(false);
-  }
+  // Load a previously selected query
+  useEffect(() => {
+    if (selectedQuery?.query) {
+      setQuery(selectedQuery.query);
+      setResult("Previous query loaded successfully.");
+      setError("");
+      setQueryResult(null);
+      setStatus("idle");
+      setCopyStatus(false);
+    }
+  }, [selectedQuery]);
 
+  // Query statistics
   const queryStats = {
     lines: query ? query.split("\n").length : 0,
     characters: query.length,
-    keywords: [...query.matchAll(/\b[A-Z]+\b/gi)].filter((match) =>
-      SQL_KEYWORDS.includes(match[0].toUpperCase())
+    keywords: [...query.matchAll(/\b[A-Z]+\b/gi)].filter(
+      (match) => SQL_KEYWORDS.includes(match[0].toUpperCase())
     ).length,
     size: (new Blob([query]).size / 1024).toFixed(2),
   };
 
+  // Automatically save scripts locally
   useEffect(() => {
     if (!editorAutoSave) return;
+
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(savedQueries));
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify(savedQueries)
+      );
     } catch (storageError) {
       console.error("Unable to save queries:", storageError);
     }
   }, [savedQueries, editorAutoSave]);
 
+  // Monaco editor themes
   const handleBeforeMount = (monaco) => {
     monaco.editor.defineTheme("shadowbase-dark", {
       base: "vs-dark",
@@ -115,6 +135,7 @@ function SQLEditor({
     });
   };
 
+  // Format SQL
   const handleFormatQuery = () => {
     if (!query.trim()) {
       setError("Please enter a SQL query before formatting.");
@@ -130,8 +151,9 @@ function SQLEditor({
       });
 
       setQuery(formattedQuery);
-      setResult("SQL query formatted successfully using PostgreSQL dialect.");
+      setResult("SQL query formatted successfully.");
       setError("");
+      setQueryResult(null);
       setStatus("idle");
       setCopyStatus(false);
     } catch (formatError) {
@@ -141,6 +163,7 @@ function SQLEditor({
     }
   };
 
+  // Copy SQL
   const handleCopyQuery = async () => {
     if (!query.trim()) {
       setError("Please enter a SQL query before copying.");
@@ -156,11 +179,12 @@ function SQLEditor({
       setResult("SQL query copied to clipboard.");
     } catch {
       setCopyStatus(false);
-      setError("Unable to copy query. Please check clipboard permissions.");
+      setError("Unable to copy query. Check clipboard permissions.");
       setResult("");
     }
   };
 
+  // Export saved scripts
   const handleExportSavedQueries = () => {
     if (savedQueries.length === 0) {
       setError("There are no saved SQL scripts to export yet.");
@@ -179,23 +203,33 @@ function SQLEditor({
       const blob = new Blob([exportPayload], {
         type: "text/sql;charset=utf-8",
       });
+
       const downloadUrl = URL.createObjectURL(blob);
       const downloadLink = document.createElement("a");
+
       downloadLink.href = downloadUrl;
-      downloadLink.download = "shadowbase-saved-scripts.sql";
+      downloadLink.download = "shadowbase-saved-queries.sql";
+
       document.body.appendChild(downloadLink);
       downloadLink.click();
       document.body.removeChild(downloadLink);
-      window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+
+      window.setTimeout(
+        () => URL.revokeObjectURL(downloadUrl),
+        1000
+      );
 
       setError("");
-      setResult(`${savedQueries.length} saved SQL script(s) exported successfully.`);
+      setResult(
+        `${savedQueries.length} saved SQL script(s) exported successfully.`
+      );
     } catch {
-      setError("Unable to export saved SQL scripts. Please try again.");
+      setError("Unable to export saved SQL scripts.");
       setResult("");
     }
   };
 
+  // Download current SQL
   const handleDownloadSQL = () => {
     const trimmedQuery = query.trim();
 
@@ -220,126 +254,114 @@ function SQLEditor({
       downloadLink.click();
       document.body.removeChild(downloadLink);
 
-      setTimeout(() => {
-        URL.revokeObjectURL(downloadUrl);
-      }, 1000);
+      window.setTimeout(
+        () => URL.revokeObjectURL(downloadUrl),
+        1000
+      );
 
       setError("");
       setResult("SQL file downloaded successfully.");
     } catch {
-      setError("Unable to download SQL file. Please try again.");
+      setError("Unable to download SQL file.");
       setResult("");
     }
   };
 
-  const finishQuery = useCallback(
-    (queryText, queryStatus, message) => {
-      setStatus(queryStatus);
-
-      if (queryStatus === "success") {
-        setResult(message);
-        setError("");
-      } else {
-        setError(message);
-        setResult("");
-      }
-
-      if (queryText.trim()) {
-        onQueryExecuted?.(queryText.trim(), queryStatus, message);
-      }
-    },
-    [onQueryExecuted]
-  );
-
-  const validateQuery = useCallback(
-    (trimmedQuery) => {
-      if (!trimmedQuery) {
-        finishQuery("", "error", "Please enter a SQL query.");
-        return;
-      }
-
-      const sqlPattern =
-        /^(SELECT|INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|TRUNCATE)\b/i;
-
-      if (!sqlPattern.test(trimmedQuery)) {
-        finishQuery(
-          trimmedQuery,
-          "error",
-          "Invalid SQL query. Please check your statement."
-        );
-        return;
-      }
-
-      const openBrackets = (trimmedQuery.match(/\(/g) || []).length;
-      const closeBrackets = (trimmedQuery.match(/\)/g) || []).length;
-
-      if (openBrackets !== closeBrackets) {
-        finishQuery(
-          trimmedQuery,
-          "error",
-          "Parentheses do not match. Please check the opening and closing brackets."
-        );
-        return;
-      }
-
-      const incompletePatterns = [
-        /^SELECT\s+(?:\*|[\w,\s.]+)\s+FROM\s*;?$/i,
-        /^INSERT\s+INTO\s+\w*\s*;?$/i,
-        /^UPDATE\s+\w+\s+SET\s*;?$/i,
-        /^DELETE\s+FROM\s*;?$/i,
-        /^CREATE\s+TABLE\s+\w*\s*;?$/i,
-      ];
-
-      if (incompletePatterns.some((pattern) => pattern.test(trimmedQuery))) {
-        finishQuery(
-          trimmedQuery,
-          "error",
-          "SQL query appears incomplete. Please complete the statement before running validation."
-        );
-        return;
-      }
-
-      finishQuery(
-        trimmedQuery,
-        "success",
-        "Basic SQL validation passed! Actual database execution is not connected yet."
-      );
-    },
-    [finishQuery]
-  );
-
+  // Execute actual SQL through Spring Boot
   const runQuery = useCallback(async () => {
     if (isRunning) return;
+
+    const trimmedQuery = query.trim();
+
+    if (!trimmedQuery) {
+      setError("Please enter a SQL query.");
+      setResult("");
+      setQueryResult(null);
+      setStatus("error");
+      return;
+    }
+
+    if (!connectionId) {
+      setError("Please select a database connection first.");
+      setResult("");
+      setQueryResult(null);
+      setStatus("error");
+      return;
+    }
 
     setIsRunning(true);
     setStatus("running");
     setResult("");
     setError("");
+    setQueryResult(null);
 
-    const trimmedQuery = query.trim();
+    try {
+      // Send SQL and connection UUID to backend
+      const response = await executeSQLQuery(
+        trimmedQuery,
+        connectionId
+      );
 
-    await new Promise((resolve) => setTimeout(resolve, 400));
+      setQueryResult(response);
 
-    validateQuery(trimmedQuery);
-    setIsRunning(false);
-  }, [query, isRunning, validateQuery]);
+      const successful =
+        String(response.status).toUpperCase() === "SUCCESS";
 
+      if (successful) {
+        setStatus("success");
+        setResult(
+          response.message || "Query executed successfully."
+        );
+        setError("");
+      } else {
+        setStatus("error");
+        setError(
+          response.errorMessage ||
+          response.message ||
+          "SQL execution failed."
+        );
+      }
+
+      // Notify parent component to refresh query history
+      onQueryExecuted?.(
+        trimmedQuery,
+        successful ? "success" : "error",
+        response.message,
+        response
+      );
+
+    } catch (err) {
+      setStatus("error");
+      setError(
+        err.message || "Unable to execute SQL query."
+      );
+      setResult("");
+      setQueryResult(null);
+    } finally {
+      setIsRunning(false);
+    }
+  }, [query, connectionId, isRunning, onQueryExecuted]);
+
+  // Allow Ctrl + Enter to execute SQL
   useEffect(() => {
     runQueryRef.current = runQuery;
   }, [runQuery]);
 
+  // Save script
   const startSaveQuery = () => {
     if (!query.trim()) {
       setError("Please enter a SQL query before saving.");
       setResult("");
       return;
     }
+
     setIsNamingQuery(true);
     setNewQueryName("");
   };
 
   const confirmSaveQuery = (event) => {
     event.preventDefault();
+
     const trimmedQuery = query.trim();
     const trimmedName = newQueryName.trim();
 
@@ -352,7 +374,11 @@ function SQLEditor({
       date: new Date().toLocaleString(),
     };
 
-    setSavedQueries((previous) => [newSavedQuery, ...previous]);
+    setSavedQueries((previous) => [
+      newSavedQuery,
+      ...previous,
+    ]);
+
     setSelectedSavedQuery(newSavedQuery.id);
     setIsNamingQuery(false);
     setNewQueryName("");
@@ -360,21 +386,27 @@ function SQLEditor({
     setResult(`Saved script "${trimmedName}".`);
   };
 
+  // Load saved script
   const handleLoadSavedQuery = (event) => {
     const queryId = event.target.value;
+
     setSelectedSavedQuery(queryId);
 
-    const foundQuery = savedQueries.find((item) => item.id === queryId);
+    const foundQuery = savedQueries.find(
+      (item) => item.id === queryId
+    );
 
     if (foundQuery) {
       setQuery(foundQuery.query);
-      setResult("Saved query loaded successfully. Ready to validate.");
+      setResult("Saved query loaded successfully.");
       setError("");
+      setQueryResult(null);
       setStatus("idle");
       setCopyStatus(false);
     }
   };
 
+  // Delete saved script
   const handleDeleteSavedQuery = () => {
     if (!selectedSavedQuery) return;
 
@@ -385,7 +417,9 @@ function SQLEditor({
     if (!confirmed) return;
 
     setSavedQueries((previous) =>
-      previous.filter((item) => item.id !== selectedSavedQuery)
+      previous.filter(
+        (item) => item.id !== selectedSavedQuery
+      )
     );
 
     setSelectedSavedQuery("");
@@ -393,27 +427,47 @@ function SQLEditor({
     setError("");
   };
 
+  // Clear editor
   const clearQuery = () => {
     if (isRunning) return;
 
     setQuery("");
     setResult("");
     setError("");
+    setQueryResult(null);
     setStatus("idle");
     setCopyStatus(false);
     setSelectedSavedQuery("");
   };
 
+  // Render database results safely
+  const renderCell = (value) => {
+    if (value === null || value === undefined) {
+      return "NULL";
+    }
+
+    if (typeof value === "object") {
+      return JSON.stringify(value);
+    }
+
+    return String(value);
+  };
+
   return (
     <section className="sql-editor">
+
+      {/* Header */}
       <div className="editor-header">
         <div className="editor-heading">
           <span className="editor-heading-icon">
             <TerminalIcon size={16} />
           </span>
+
           <div>
             <h2>SQL Editor</h2>
-            <p>Write, format, save, and validate PostgreSQL scripts.</p>
+            <p>
+              Write, format, save and execute SQL scripts.
+            </p>
           </div>
         </div>
 
@@ -423,7 +477,7 @@ function SQLEditor({
         </span>
       </div>
 
-      {/* Editor Surface */}
+      {/* Monaco Editor */}
       <div className="editor-frame">
         <div className="editor-toolbar">
           <div className="editor-file">
@@ -433,8 +487,9 @@ function SQLEditor({
 
           <div className="editor-toolbar-actions">
             <span className="editor-mode">
-              Ctrl + Enter to Validate
+              Ctrl + Enter to Execute
             </span>
+
             <button
               type="button"
               className="editor-layout-toggle"
@@ -462,13 +517,23 @@ function SQLEditor({
 
         <div
           className={`editor-container ${
-            editorLayout === "expanded" ? "editor-container-expanded" : ""
+            editorLayout === "expanded"
+              ? "editor-container-expanded"
+              : ""
           }`}
         >
           <Editor
-            height={editorLayout === "expanded" ? "500px" : "300px"}
+            height={
+              editorLayout === "expanded"
+                ? "500px"
+                : "300px"
+            }
             defaultLanguage="sql"
-            theme={darkMode ? "shadowbase-dark" : "shadowbase-light"}
+            theme={
+              darkMode
+                ? "shadowbase-dark"
+                : "shadowbase-light"
+            }
             beforeMount={handleBeforeMount}
             value={query}
             onChange={(value) => {
@@ -477,7 +542,8 @@ function SQLEditor({
             }}
             onMount={(editor, monaco) => {
               editor.addCommand(
-                monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter,
+                monaco.KeyMod.CtrlCmd |
+                  monaco.KeyCode.Enter,
                 () => {
                   runQueryRef.current?.();
                 }
@@ -486,7 +552,8 @@ function SQLEditor({
             options={{
               minimap: { enabled: false },
               fontSize: Number(editorFontSize) || 14,
-              fontFamily: "'JetBrains Mono', ui-monospace, monospace",
+              fontFamily:
+                "'JetBrains Mono', ui-monospace, monospace",
               automaticLayout: true,
               wordWrap: "on",
               scrollBeyondLastLine: false,
@@ -501,20 +568,23 @@ function SQLEditor({
           />
         </div>
 
-        {/* Compact Live Metrics Bar */}
+        {/* Query Metrics */}
         <div className="editor-metrics-bar">
           <div className="metric-item">
             <span>Lines</span>
             <strong>{queryStats.lines}</strong>
           </div>
+
           <div className="metric-item">
             <span>Characters</span>
             <strong>{queryStats.characters}</strong>
           </div>
+
           <div className="metric-item">
             <span>SQL Keywords</span>
             <strong>{queryStats.keywords}</strong>
           </div>
+
           <div className="metric-item">
             <span>Payload</span>
             <strong>{queryStats.size} KB</strong>
@@ -522,23 +592,31 @@ function SQLEditor({
         </div>
       </div>
 
-      {/* Saved Scripts Bar */}
+      {/* Saved Scripts */}
       <div className="saved-query-section">
         <div className="saved-query-info">
           <strong>Saved Scripts</strong>
-          <span>{savedQueries.length} stored locally</span>
+          <span>
+            {savedQueries.length} stored locally
+          </span>
         </div>
 
         {isNamingQuery ? (
-          <form className="save-query-inline-form" onSubmit={confirmSaveQuery}>
+          <form
+            className="save-query-inline-form"
+            onSubmit={confirmSaveQuery}
+          >
             <input
               type="text"
               value={newQueryName}
-              onChange={(e) => setNewQueryName(e.target.value)}
+              onChange={(e) =>
+                setNewQueryName(e.target.value)
+              }
               placeholder="Script name (e.g. create_users_index)"
               aria-label="Script name"
               autoFocus
             />
+
             <button
               type="submit"
               className="save-confirm-btn"
@@ -546,6 +624,7 @@ function SQLEditor({
             >
               Save
             </button>
+
             <button
               type="button"
               className="save-cancel-btn"
@@ -565,7 +644,10 @@ function SQLEditor({
               className="saved-query-select"
               aria-label="Select a saved SQL query"
             >
-              <option value="">Select saved script...</option>
+              <option value="">
+                Select saved script...
+              </option>
+
               {savedQueries.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.name}
@@ -587,7 +669,9 @@ function SQLEditor({
               type="button"
               className="editor-secondary-btn"
               onClick={handleExportSavedQueries}
-              disabled={savedQueries.length === 0 || isRunning}
+              disabled={
+                savedQueries.length === 0 || isRunning
+              }
             >
               <DownloadIcon size={14} />
               Export All
@@ -607,18 +691,19 @@ function SQLEditor({
         )}
       </div>
 
-      {/* Action Toolbar */}
+      {/* Execution Toolbar */}
       <div className="sql-action-area">
         <div className={`sql-editor-hint status-${status}`}>
           <span className="hint-dot" />
+
           <span>
             {isRunning
-              ? "Validating SQL syntax..."
+              ? "Executing SQL query..."
               : status === "success"
-              ? "Validation passed"
+              ? "Execution successful"
               : status === "error"
-              ? "Validation failed"
-              : "Ready to validate"}
+              ? "Execution failed"
+              : "Ready to execute"}
           </span>
         </div>
 
@@ -649,7 +734,12 @@ function SQLEditor({
             onClick={handleCopyQuery}
             disabled={isRunning}
           >
-            {copyStatus ? <CheckIcon size={14} /> : <CopyIcon size={14} />}
+            {copyStatus ? (
+              <CheckIcon size={14} />
+            ) : (
+              <CopyIcon size={14} />
+            )}
+
             {copyStatus ? "Copied" : "Copy SQL"}
           </button>
 
@@ -667,7 +757,7 @@ function SQLEditor({
             type="button"
             className="run-btn"
             onClick={() => runQueryRef.current?.()}
-            disabled={isRunning}
+            disabled={isRunning || !connectionId}
           >
             {isRunning ? (
               <>
@@ -684,56 +774,134 @@ function SQLEditor({
         </div>
       </div>
 
-      {/* Results & Error Details Split Grid */}
+      {/* Results and Errors */}
       <div className="sql-output-grid">
+
+        {/* Results Panel */}
         <div className="sql-output results-panel">
           <div className="output-heading">
             <div className="output-title">
               <span className="output-icon result-icon">
                 <CheckIcon size={14} />
               </span>
+
               <h3>Results</h3>
             </div>
 
-            <span className={`output-status ${status === "success" ? "success" : "neutral"}`}>
-              {isRunning ? "Running" : status === "success" ? "Success" : "Idle"}
+            <span
+              className={`output-status ${
+                status === "success"
+                  ? "success"
+                  : status === "error"
+                  ? "error"
+                  : "neutral"
+              }`}
+            >
+              {isRunning
+                ? "Running"
+                : status === "success"
+                ? "Success"
+                : status === "error"
+                ? "Failed"
+                : "Idle"}
             </span>
           </div>
 
-          <p className="output-body">
-            {isRunning
-              ? "Please wait while your query is being validated..."
-              : result ||
-                "Validation output and script status will appear here."}
-          </p>
+          {isRunning ? (
+            <p className="output-body">
+              Executing SQL against your database...
+            </p>
+          ) : queryResult ? (
+            <div className="output-body">
+              <p>{result || error}</p>
+
+              {queryResult.columns?.length > 0 && (
+                <div style={{ overflowX: "auto" }}>
+                  <table>
+                    <thead>
+                      <tr>
+                        {queryResult.columns.map(
+                          (column, index) => (
+                            <th key={index}>{column}</th>
+                          )
+                        )}
+                      </tr>
+                    </thead>
+
+                    <tbody>
+                      {(queryResult.rows || []).map(
+                        (row, rowIndex) => (
+                          <tr key={rowIndex}>
+                            {queryResult.columns.map(
+                              (column, colIndex) => (
+                                <td key={colIndex}>
+                                  {renderCell(row[column])}
+                                </td>
+                              )
+                            )}
+                          </tr>
+                        )
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              <p>
+                Rows: {queryResult.rowCount ?? 0}
+                {" | "}
+                Updates: {queryResult.updateCount ?? 0}
+                {" | "}
+                Time: {queryResult.executionTimeMs ?? 0} ms
+              </p>
+            </div>
+          ) : (
+            <p className="output-body">
+              {result ||
+                "Execute a SQL query to see database results."}
+            </p>
+          )}
         </div>
 
+        {/* Error Panel */}
         <div className="sql-output error-panel">
           <div className="output-heading">
             <div className="output-title">
               <span className="output-icon error-icon">
                 <AlertIcon size={14} />
               </span>
+
               <h3>Error Details</h3>
             </div>
 
-            <span className={`output-status ${error ? "error" : "success"}`}>
-              {isRunning ? "Checking" : error ? "Error" : "No Errors"}
+            <span
+              className={`output-status ${
+                error ? "error" : "success"
+              }`}
+            >
+              {isRunning
+                ? "Checking"
+                : error
+                ? "Error"
+                : "No Errors"}
             </span>
           </div>
 
           {isRunning ? (
-            <p className="output-body">Checking query for validation errors...</p>
+            <p className="output-body">
+              Executing database query...
+            </p>
           ) : error ? (
             <div className="output-error-content">
               <p className="output-body">{error}</p>
+
               <small>
-                Reported by frontend SQL validation. Live database execution is not connected yet.
+                Error returned while executing your database query.
               </small>
             </div>
           ) : (
             <p className="output-body">
-              No errors detected. Your query is ready for validation.
+              No errors detected.
             </p>
           )}
         </div>

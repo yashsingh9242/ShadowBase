@@ -1,7 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+
+import { useEffect } from "react";
+
 import SQLEditor from "./SQLEditor";
 import MigrationManagement from "./MigrationManagement";
 import QueryHistory from "./QueryHistory";
+import ConnectionManagement from "./ConnectionManagement";
+
 import {
   AlertIcon,
   ArrowUpRightIcon,
@@ -9,31 +13,40 @@ import {
   GitBranchIcon,
   TerminalIcon,
 } from "./Icons";
+
 import "./Dashboard.css";
 
 function Dashboard({
   activePage = "Dashboard",
   connectionStatus = {},
+  connectionId,
+  onConnectionSelect,
+  queryHistory = [],
+  historyLoading = false,
+  historyError = "",
+  onHistoryRefresh,
+  onClearHistory,
+  onDeleteQuery,
+  migrations = [],
+  onCreateMigration,
+  savedQueries = [],
+  consoleLogs = [],
+  editorQuery,
+  onEditorQueryChange,
+  selectedQuery,
+  onSavedQueriesChange,
+  onQueryExecuted,
+  onReuseQuery,
+  onNavigate,
   editorFontSize = 14,
   editorAutoSave = true,
   darkMode = true,
 }) {
-  const [queryHistory, setQueryHistory] = useState(() => {
-    try {
-      const savedHistory = localStorage.getItem("shadowbase_query_history");
-      const parsed = savedHistory ? JSON.parse(savedHistory) : [];
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
-  });
+  const backendStatus =
+    connectionStatus.backend?.status || "pending";
 
-  const [selectedQuery, setSelectedQuery] = useState(null);
-  const [consoleLogs, setConsoleLogs] = useState([]);
-  const reuseVersionRef = useRef(0);
-
-  const backendStatus = connectionStatus.backend?.status || "pending";
-  const databaseStatus = connectionStatus.database?.status || "pending";
+  const databaseStatus =
+    connectionStatus.database?.status || "pending";
 
   const getStatusLabel = (status) => {
     if (status === "connected") return "Connected";
@@ -41,79 +54,11 @@ function Dashboard({
     return "Deferred";
   };
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(
-        "shadowbase_query_history",
-        JSON.stringify(queryHistory)
-      );
-    } catch (error) {
-      console.error("Unable to save query history:", error);
-    }
-  }, [queryHistory]);
-
-  const handleQueryExecuted = (query, status, message = "") => {
-    const newHistoryItem = {
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      query,
-      status,
-      errorMessage: status === "error" ? message : "",
-      date: new Date().toLocaleString(),
-    };
-
-    setQueryHistory((previousHistory) => [
-      newHistoryItem,
-      ...previousHistory,
-    ]);
-
-    setConsoleLogs((previousLogs) =>
-      [
-        {
-          id: newHistoryItem.id,
-          time: new Date().toLocaleTimeString(),
-          type: status === "error" ? "error" : "info",
-          message:
-            status === "error"
-              ? message || "SQL validation failed."
-              : "SQL validation passed. Database execution is not enabled yet.",
-          query,
-        },
-        ...previousLogs,
-      ].slice(0, 200)
-    );
-  };
-
-  const handleReuseQuery = (query) => {
-    reuseVersionRef.current += 1;
-    setSelectedQuery({
-      query,
-      version: reuseVersionRef.current,
-    });
-
-    document.getElementById("sql-editor-section")?.scrollIntoView({
-      behavior: "smooth",
-      block: "start",
-    });
-  };
-
-  const handleClearHistory = () => {
-    setQueryHistory([]);
-  };
-
-  const handleDeleteQuery = (queryId) => {
-    const confirmDelete = window.confirm(
-      "Are you sure you want to delete this query?"
-    );
-
-    if (!confirmDelete) return;
-
-    setQueryHistory((previousHistory) =>
-      previousHistory.filter((item) => item.id !== queryId)
-    );
-  };
-
+  // Dashboard statistics use backend history from App
   const failedQueries = queryHistory.filter(
-    (item) => item.status === "error"
+    (item) =>
+      String(item.status).toUpperCase() === "ERROR" ||
+      String(item.status).toUpperCase() === "FAILED"
   ).length;
 
   const totalQueries = queryHistory.length;
@@ -124,9 +69,14 @@ function Dashboard({
       : 0;
 
   const recentErrors = queryHistory
-    .filter((item) => item.status === "error")
+    .filter(
+      (item) =>
+        String(item.status).toUpperCase() === "ERROR" ||
+        String(item.status).toUpperCase() === "FAILED"
+    )
     .slice(0, 3);
 
+  // Navigate to the selected dashboard section
   useEffect(() => {
     const sectionMap = {
       "SQL Editor": "sql-editor-section",
@@ -137,15 +87,20 @@ function Dashboard({
     const targetId = sectionMap[activePage];
 
     if (!targetId) {
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      window.scrollTo({
+        top: 0,
+        behavior: "smooth",
+      });
       return;
     }
 
     const timer = setTimeout(() => {
-      document.getElementById(targetId)?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
+      document
+        .getElementById(targetId)
+        ?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
     }, 80);
 
     return () => clearTimeout(timer);
@@ -153,7 +108,7 @@ function Dashboard({
 
   return (
     <div className="dashboard">
-      {/* Page Header */}
+      {/* Dashboard Header */}
       <header className="dashboard-header">
         <div>
           <div className="dashboard-breadcrumb">
@@ -163,19 +118,25 @@ function Dashboard({
           </div>
 
           <h1>ShadowBase Workbench</h1>
+
           <p>
-            Validate PostgreSQL queries, track validation logs, and organize schema migration drafts.
+            Manage database connections, execute SQL queries,
+            track query history, and organize schema migrations.
           </p>
         </div>
 
         <div className="dashboard-connection-status">
-          <div className={`dashboard-status-item status-${backendStatus}`}>
+          <div
+            className={`dashboard-status-item status-${backendStatus}`}
+          >
             <span className="dashboard-status-dot" />
             <span className="status-label">Backend</span>
             <strong>{getStatusLabel(backendStatus)}</strong>
           </div>
 
-          <div className={`dashboard-status-item status-${databaseStatus}`}>
+          <div
+            className={`dashboard-status-item status-${databaseStatus}`}
+          >
             <span className="dashboard-status-dot" />
             <span className="status-label">Database</span>
             <strong>{getStatusLabel(databaseStatus)}</strong>
@@ -183,8 +144,11 @@ function Dashboard({
         </div>
       </header>
 
-      {/* KPI Metrics Row */}
-      <section className="dashboard-stats" aria-label="Workspace summary">
+      {/* KPI Metrics */}
+      <section
+        className="dashboard-stats"
+        aria-label="Workspace summary"
+      >
         <div className="stat-card">
           <div className="stat-top">
             <span className="stat-label">Total Queries</span>
@@ -192,19 +156,34 @@ function Dashboard({
               <TerminalIcon size={15} />
             </span>
           </div>
+
           <div className="stat-value">{totalQueries}</div>
-          <p className="stat-caption">Queries validated in this workspace</p>
+
+          <p className="stat-caption">
+            Queries recorded in this workspace
+          </p>
         </div>
 
         <div className="stat-card">
           <div className="stat-top">
-            <span className="stat-label">Validation Error Rate</span>
-            <span className={`stat-pill ${failedQueries > 0 ? "pill-danger" : "pill-neutral"}`}>
+            <span className="stat-label">Query Error Rate</span>
+
+            <span
+              className={`stat-pill ${
+                failedQueries > 0
+                  ? "pill-danger"
+                  : "pill-neutral"
+              }`}
+            >
               {failedQueries} failed
             </span>
           </div>
+
           <div className="stat-value">{errorRate}%</div>
-          <p className="stat-caption">Percentage of failed SQL validations</p>
+
+          <p className="stat-caption">
+            Percentage of failed SQL executions
+          </p>
         </div>
 
         <div className="stat-card">
@@ -214,33 +193,65 @@ function Dashboard({
               <GitBranchIcon size={15} />
             </span>
           </div>
-          <div className="stat-value">Local</div>
-          <p className="stat-caption">Backend integration follows frontend finalization</p>
+
+          <div className="stat-value">
+            {connectionId ? "Database" : "Not Selected"}
+          </div>
+
+          <p className="stat-caption">
+            {connectionId
+              ? "A database connection is selected"
+              : "Select a database connection to execute SQL"}
+          </p>
         </div>
       </section>
 
-      {/* Validation Monitor (Recent Errors) */}
+      {/* Database Connection Management */}
+      <ConnectionManagement
+        selectedConnectionId={connectionId}
+        onConnectionSelect={onConnectionSelect}
+      />
+
+      {/* Validation Monitor */}
       <section className="panel-card dashboard-error-section">
         <div className="panel-header">
           <div className="panel-title-group">
-            <span className={`status-badge-icon ${failedQueries === 0 ? "is-clear" : "is-error"}`}>
-              {failedQueries > 0 ? <AlertIcon size={15} /> : <CheckIcon size={15} />}
+            <span
+              className={`status-badge-icon ${
+                failedQueries === 0 ? "is-clear" : "is-error"
+              }`}
+            >
+              {failedQueries > 0 ? (
+                <AlertIcon size={15} />
+              ) : (
+                <CheckIcon size={15} />
+              )}
             </span>
+
             <div>
               <h2>Validation Monitor</h2>
               <p>
-                Frontend SQL validation failures. Database execution errors will appear once backend integration is connected.
+                SQL execution failures and error details
+                will appear here.
               </p>
             </div>
           </div>
 
           <div className="dashboard-error-summary">
-            <span className={`count-chip ${failedQueries > 0 ? "is-error" : "is-clear"}`}>
+            <span
+              className={`count-chip ${
+                failedQueries > 0 ? "is-error" : "is-clear"
+              }`}
+            >
               <span className="chip-dot" />
-              {failedQueries} {failedQueries === 1 ? "Error" : "Errors"}
+              {failedQueries}{" "}
+              {failedQueries === 1 ? "Error" : "Errors"}
             </span>
+
             {failedQueries > 0 && (
-              <span className="dashboard-error-latest">Latest 3 shown</span>
+              <span className="dashboard-error-latest">
+                Latest 3 shown
+              </span>
             )}
           </div>
         </div>
@@ -248,44 +259,61 @@ function Dashboard({
         {recentErrors.length > 0 ? (
           <div className="dashboard-error-list">
             {recentErrors.map((item, index) => (
-              <article className="dashboard-error-item" key={item.id}>
+              <article
+                className="dashboard-error-item"
+                key={item.id}
+              >
                 <div className="error-item-top">
                   <div className="error-item-meta">
                     <span className="error-index">
                       #{String(index + 1).padStart(2, "0")}
                     </span>
-                    <span className="error-tag">SQL Validation Failed</span>
-                    <span className="error-source">Frontend check</span>
+
+                    <span className="error-tag">
+                      SQL Execution Failed
+                    </span>
+
+                    <span className="error-source">
+                      Backend
+                    </span>
                   </div>
+
                   <time className="error-timestamp">
-                    {item.date || "Date unavailable"}
+                    {item.executedAt
+                      ? new Date(item.executedAt).toLocaleString()
+                      : "Date unavailable"}
                   </time>
                 </div>
 
                 <p className="error-message-text">
                   {item.errorMessage ||
-                    "Validation failed. No additional details were recorded."}
+                    item.message ||
+                    "Execution failed. No additional details were recorded."}
                 </p>
 
                 <div className="error-code-block">
                   <div className="error-code-bar">
                     <span>query.sql</span>
+
                     <button
                       type="button"
                       className="error-reopen-btn"
-                      onClick={() => handleReuseQuery(item.query || "")}
-                      disabled={!item.query}
+                      onClick={() =>
+                        onReuseQuery?.(item.queryText || "")
+                      }
+                      disabled={!item.queryText}
                     >
                       Open in Editor
                       <ArrowUpRightIcon size={13} />
                     </button>
                   </div>
+
                   <pre>
                     <code>
-                      {item.query
-                        ? item.query.length > 220
-                          ? `${item.query.slice(0, 220)}...`
-                          : item.query
+                      {item.queryText
+                        ? item.queryText.length > 220
+                          ? `${item.queryText.slice(0, 220)}...`
+                          : item.queryText
                         : "No query preview available."}
                     </code>
                   </pre>
@@ -298,26 +326,30 @@ function Dashboard({
             <div className="empty-status-icon">
               <CheckIcon size={16} />
             </div>
+
             <div className="empty-status-copy">
-              <strong>No validation errors recorded</strong>
-              <p>
-                All recent SQL checks passed. Any syntax or completeness failures will surface here.
-              </p>
+              <strong>No execution errors recorded</strong>
+              <p>SQL execution errors will appear here.</p>
             </div>
+
             <span className="empty-status-tag">All Clear</span>
           </div>
         )}
 
         <div className="panel-footer-bar">
-          <span>Stored locally in browser storage</span>
-          <span>{failedQueries} total failed validations</span>
+          <span>Loaded from backend query history</span>
+          <span>{failedQueries} total failed queries</span>
         </div>
       </section>
 
-      {/* SQL Workspace */}
-      <section className="dashboard-section" id="sql-editor-section">
+      {/* SQL Editor */}
+      <section
+        className="dashboard-section"
+        id="sql-editor-section"
+      >
         <SQLEditor
-          onQueryExecuted={handleQueryExecuted}
+          connectionId={connectionId}
+          onQueryExecuted={onQueryExecuted}
           selectedQuery={selectedQuery}
           editorFontSize={editorFontSize}
           editorAutoSave={editorAutoSave}
@@ -326,18 +358,32 @@ function Dashboard({
       </section>
 
       {/* Query History */}
-      <section className="dashboard-section" id="query-logs-section">
+      <section
+        className="dashboard-section"
+        id="query-logs-section"
+      >
         <QueryHistory
+          connectionId={connectionId}
           history={queryHistory}
-          onReuse={handleReuseQuery}
-          onClear={handleClearHistory}
-          onDelete={handleDeleteQuery}
+          loading={historyLoading}
+          error={historyError}
+          onReuse={onReuseQuery}
+          onRefresh={onHistoryRefresh}
+          onClear={onClearHistory}
+          onDelete={onDeleteQuery}
         />
       </section>
 
-      {/* Migration Management & Console */}
-      <section className="dashboard-section" id="migration-history-section">
-        <MigrationManagement consoleLogs={consoleLogs} />
+      {/* Migration Management */}
+      <section
+        className="dashboard-section"
+        id="migration-history-section"
+      >
+        <MigrationManagement
+          migrations={migrations}
+          onCreateMigration={onCreateMigration}
+          consoleLogs={consoleLogs}
+        />
       </section>
     </div>
   );

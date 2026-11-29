@@ -1,3 +1,4 @@
+
 import { useEffect, useRef, useState } from "react";
 
 import Navbar from "./Components/Navbar";
@@ -7,6 +8,12 @@ import Settings from "./Components/Settings";
 import SQLEditor from "./Components/SQLEditor";
 import QueryHistory from "./Components/QueryHistory";
 import MigrationManagement from "./Components/MigrationManagement";
+
+import {
+  getQueryHistory,
+  deleteQueryHistory,
+  clearQueryHistory,
+} from "./services/queryService";
 
 import "./App.css";
 
@@ -21,7 +28,10 @@ const DEFAULT_SETTINGS = {
 
 function readSettings() {
   try {
-    const saved = JSON.parse(localStorage.getItem("shadowbase_settings"));
+    const saved = JSON.parse(
+      localStorage.getItem("shadowbase_settings")
+    );
+
     return {
       ...DEFAULT_SETTINGS,
       ...(saved && typeof saved === "object" ? saved : {}),
@@ -44,55 +54,103 @@ function readLocalArray(key) {
 const initialConnectionStatus = {
   backend: {
     status: "pending",
-    message: "Backend integration follows frontend finalization",
+    message: "Backend connection not checked yet",
   },
   database: {
     status: "pending",
-    message: "Database integration follows frontend finalization",
+    message: "Select and test a database connection",
   },
 };
 
 function App() {
   const [activePage, setActivePage] = useState("Dashboard");
+
   const [connectionStatus] = useState(initialConnectionStatus);
+
   const [settings, setSettings] = useState(readSettings);
 
-  // Shared workspace state preserved across view switches
-  const [queryHistory, setQueryHistory] = useState(() =>
-    readLocalArray("shadowbase_query_history")
-  );
+  // Selected database connection
+  const [selectedConnectionId, setSelectedConnectionId] =
+    useState(null);
+
+  // Backend query history: single source of truth
+  const [queryHistory, setQueryHistory] = useState([]);
+
+  const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState("");
+
   const [migrations, setMigrations] = useState(() =>
     readLocalArray("shadowbase_migrations")
   );
+
   const [savedQueries, setSavedQueries] = useState(() =>
     readLocalArray("shadowbase_saved_queries")
   );
+
   const [consoleLogs, setConsoleLogs] = useState([]);
-  const [editorQuery, setEditorQuery] = useState("SELECT * FROM students;");
-  const [selectedQuerySignal, setSelectedQuerySignal] = useState(null);
+
+  const [editorQuery, setEditorQuery] = useState(
+    "SELECT * FROM students;"
+  );
+
+  const [selectedQuerySignal, setSelectedQuerySignal] =
+    useState(null);
+
   const reuseVersionRef = useRef(0);
 
+  // Fetch query history from the backend
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadBackendHistory = async () => {
+      try {
+        setHistoryLoading(true);
+        setHistoryError("");
+
+        const data = await getQueryHistory(selectedConnectionId);
+
+        if (!cancelled) {
+          setQueryHistory(Array.isArray(data) ? data : []);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setHistoryError(
+            error.message || "Unable to load query history."
+          );
+          setQueryHistory([]);
+          console.error("History API error:", error);
+        }
+      } finally {
+        if (!cancelled) {
+          setHistoryLoading(false);
+        }
+      }
+    };
+
+    loadBackendHistory();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedConnectionId, historyRefreshKey]);
+
+  // Save migrations locally
   useEffect(() => {
     try {
       localStorage.setItem(
-        "shadowbase_query_history",
-        JSON.stringify(queryHistory)
+        "shadowbase_migrations",
+        JSON.stringify(migrations)
       );
-    } catch (error) {
-      console.error("Unable to save query history:", error);
-    }
-  }, [queryHistory]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem("shadowbase_migrations", JSON.stringify(migrations));
     } catch (error) {
       console.error("Error saving migrations:", error);
     }
   }, [migrations]);
 
+  // Save scripts locally
   useEffect(() => {
     if (!settings.autoSave) return;
+
     try {
       localStorage.setItem(
         "shadowbase_saved_queries",
@@ -103,95 +161,182 @@ function App() {
     }
   }, [savedQueries, settings.autoSave]);
 
+  // Save application settings
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        "shadowbase_settings",
+        JSON.stringify(settings)
+      );
+    } catch (error) {
+      console.error("Unable to save settings:", error);
+    }
+  }, [settings]);
+
   const handleSettingsChange = (nextSettings) => {
-    setSettings((previous) => ({ ...previous, ...nextSettings }));
+    setSettings((previous) => ({
+      ...previous,
+      ...nextSettings,
+    }));
   };
 
   const handleToggleTheme = () => {
-    setSettings((previous) => {
-      const next = { ...previous, darkMode: !previous.darkMode };
-      try {
-        localStorage.setItem("shadowbase_settings", JSON.stringify(next));
-      } catch {
-        // Ignore storage errors on quick theme toggle
-      }
-      return next;
-    });
+    setSettings((previous) => ({
+      ...previous,
+      darkMode: !previous.darkMode,
+    }));
   };
 
-  const handleQueryExecuted = (query, status, message = "") => {
+  // Refresh history from the backend
+  const refreshQueryHistory = () => {
+    setHistoryRefreshKey((previous) => previous + 1);
+  };
+
+  // Called after SQL execution
+  const handleQueryExecuted = (
+    query,
+    status,
+    message = "",
+    response = null
+  ) => {
+    const successful = status === "success";
+
     const newHistoryItem = {
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      query,
-      status,
-      errorMessage: status === "error" ? message : "",
-      date: new Date().toLocaleString(),
+      id: response?.id || `${Date.now()}`,
+      connectionId: response?.connectionId || selectedConnectionId,
+      queryText: query,
+      status: successful ? "SUCCESS" : "FAILED",
+      rowCount: response?.rowCount ?? 0,
+      updateCount: response?.updateCount ?? 0,
+      executionTimeMs: response?.executionTimeMs ?? 0,
+      errorMessage: successful
+        ? null
+        : response?.errorMessage || message,
+      message,
+      executedAt: response?.executedAt || new Date().toISOString(),
     };
 
-    setQueryHistory((previousHistory) => [newHistoryItem, ...previousHistory]);
+    // Immediately show the execution result
+    setQueryHistory((previous) => [
+      newHistoryItem,
+      ...previous.filter(
+        (item) => item.id !== newHistoryItem.id
+      ),
+    ]);
 
-    setConsoleLogs((previousLogs) =>
+    // Fetch authoritative history from backend
+    refreshQueryHistory();
+
+    // Add execution to application console
+    setConsoleLogs((previous) =>
       [
         {
           id: newHistoryItem.id,
           time: new Date().toLocaleTimeString(),
-          type: status === "error" ? "error" : "info",
+          type: successful ? "info" : "error",
           message:
-            status === "error"
-              ? message || "SQL validation failed."
-              : "SQL validation passed. Database execution is not enabled yet.",
+            message ||
+            (successful
+              ? "SQL query executed successfully."
+              : "SQL execution failed."),
           query,
         },
-        ...previousLogs,
+        ...previous,
       ].slice(0, 200)
     );
   };
 
+  // Reuse a previous SQL query
   const handleReuseQuery = (query) => {
+    if (!query) return;
+
     reuseVersionRef.current += 1;
+
     setEditorQuery(query);
+
     setSelectedQuerySignal({
       query,
       version: reuseVersionRef.current,
     });
 
-    if (activePage !== "Dashboard" && activePage !== "SQL Editor") {
+    if (
+      activePage !== "Dashboard" &&
+      activePage !== "SQL Editor"
+    ) {
       setActivePage("SQL Editor");
     } else if (activePage === "Dashboard") {
-      document.getElementById("sql-editor-section")?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
+      setTimeout(() => {
+        document
+          .getElementById("sql-editor-section")
+          ?.scrollIntoView({
+            behavior: "smooth",
+            block: "start",
+          });
+      }, 50);
     }
   };
 
-  const handleClearHistory = () => {
-    setQueryHistory([]);
+  // Clear backend history
+  const handleClearHistory = async () => {
+    if (!selectedConnectionId) {
+      setHistoryError(
+        "Select a database connection to clear its history."
+      );
+      return;
+    }
+
+    try {
+      await clearQueryHistory(selectedConnectionId);
+
+      setQueryHistory((previous) =>
+        previous.filter(
+          (item) => item.connectionId !== selectedConnectionId
+        )
+      );
+
+      setHistoryError("");
+    } catch (error) {
+      setHistoryError(
+        error.message || "Unable to clear query history."
+      );
+    }
   };
 
-  const handleDeleteQuery = (queryId) => {
-    const confirmDelete = window.confirm(
-      "Are you sure you want to delete this query?"
-    );
-    if (!confirmDelete) return;
+  // Delete a backend history record
+  const handleDeleteQuery = async (queryId) => {
+    try {
+      await deleteQueryHistory(queryId);
 
-    setQueryHistory((previousHistory) =>
-      previousHistory.filter((item) => item.id !== queryId)
-    );
+      setQueryHistory((previous) =>
+        previous.filter((item) => item.id !== queryId)
+      );
+
+      setHistoryError("");
+    } catch (error) {
+      setHistoryError(
+        error.message || "Unable to delete query."
+      );
+      throw error;
+    }
   };
 
+  // Create a migration draft
   const handleCreateMigration = (newMigration) => {
-    setMigrations((prev) => [...prev, newMigration]);
-    setConsoleLogs((prev) =>
+    setMigrations((previous) => [
+      ...previous,
+      newMigration,
+    ]);
+
+    setConsoleLogs((previous) =>
       [
         {
-          id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          id: `${Date.now()}`,
           time: new Date().toLocaleTimeString(),
           type: "system",
-          message: `Migration draft ${newMigration.id} (${newMigration.description}) created locally.`,
+          message: `Migration draft ${newMigration.id} created locally.`,
           query: newMigration.sql,
         },
-        ...prev,
+        ...previous,
       ].slice(0, 200)
     );
   };
@@ -216,19 +361,17 @@ function App() {
                 <span>/</span>
                 <span>SQL Editor</span>
               </div>
+
               <h1>SQL Workbench</h1>
             </div>
           </header>
 
           <SQLEditor
-            variant="full"
-            query={editorQuery}
-            onQueryChange={setEditorQuery}
+            connectionId={selectedConnectionId}
             onQueryExecuted={handleQueryExecuted}
             selectedQuery={selectedQuerySignal}
-            savedQueries={savedQueries}
-            onSavedQueriesChange={setSavedQueries}
             editorFontSize={Number(settings.fontSize) || 14}
+            editorAutoSave={settings.autoSave}
             darkMode={settings.darkMode}
           />
         </div>
@@ -245,13 +388,18 @@ function App() {
                 <span>/</span>
                 <span>Query History</span>
               </div>
+
               <h1>Query History</h1>
             </div>
           </header>
 
           <QueryHistory
+            connectionId={selectedConnectionId}
             history={queryHistory}
+            loading={historyLoading}
+            error={historyError}
             onReuse={handleReuseQuery}
+            onRefresh={refreshQueryHistory}
             onClear={handleClearHistory}
             onDelete={handleDeleteQuery}
           />
@@ -269,6 +417,7 @@ function App() {
                 <span>/</span>
                 <span>Migrations</span>
               </div>
+
               <h1>Migration Management</h1>
             </div>
           </header>
@@ -284,9 +433,18 @@ function App() {
 
     return (
       <Dashboard
+        activePage={activePage}
         connectionStatus={connectionStatus}
+        connectionId={selectedConnectionId}
+        onConnectionSelect={setSelectedConnectionId}
         queryHistory={queryHistory}
+        historyLoading={historyLoading}
+        historyError={historyError}
+        onHistoryRefresh={refreshQueryHistory}
+        onClearHistory={handleClearHistory}
+        onDeleteQuery={handleDeleteQuery}
         migrations={migrations}
+        onCreateMigration={handleCreateMigration}
         savedQueries={savedQueries}
         consoleLogs={consoleLogs}
         editorQuery={editorQuery}
@@ -297,6 +455,7 @@ function App() {
         onReuseQuery={handleReuseQuery}
         onNavigate={setActivePage}
         editorFontSize={Number(settings.fontSize) || 14}
+        editorAutoSave={settings.autoSave}
         darkMode={settings.darkMode}
       />
     );
@@ -327,7 +486,10 @@ function App() {
             migrations: migrations.length,
           }}
         />
-        <main className="main-content">{renderPage()}</main>
+
+        <main className="main-content">
+          {renderPage()}
+        </main>
       </div>
     </div>
   );
